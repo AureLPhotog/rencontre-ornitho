@@ -1,5 +1,5 @@
 // Excel export (everything the app knows, one sheet per subject) and the exact JSON backup.
-import { todayIso, isFrance, srcName, qualite, cmp, byFr } from "./util.js";
+import { todayIso, isFrance, srcName, qualite, cmp, byFr, INDIV, indivName } from "./util.js";
 
 function download(name, blob) {
   const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name;
@@ -56,7 +56,7 @@ export async function exportXlsx(M) {
   const owned = M.db.especes.filter((e) => M.bySp.has(e.id)).sort((a, b) => byFr(a.n, b.n));
   const sp = owned.map((e) => {
     const lif = M.tick(e.id, "lifers"), pf = M.tick(e.id, "photo-france");
-    return [e.n, e.sc || "", e.fa || "", e.lr || "", lab(M.spQ(e.id)), lab(e.q), lab(M.liferQ(e.id)), (e.ty || []).includes("nd") ? ["pas de dimorphisme", ...((e.ty || []).includes("j") ? ["juvénile"] : [])].join(", ") : (e.ty || []).map((v) => ({ j: "juvénile", f: "femelle", m: "mâle" })[v]).filter(Boolean).join(", "), e.compte || "", (e.al || []).join(", "), xdate(lif && lif.d), xdate(pf && pf.d),
+    return [e.n, e.sc || "", e.fa || "", e.lr || "", lab(M.spQ(e.id)), lab(e.q), lab(M.liferQ(e.id)), (() => { const T = M.typesOf(e.id); return [...(T.nd ? ["pas de dimorphisme"] : []), ...INDIV.filter((x) => T.all.has(x.v) && !(T.nd && x.g === "sexe")).map((x) => x.t.toLowerCase())].join(", "); })(), e.compte || "", (e.al || []).join(", "), xdate(lif && lif.d), xdate(pf && pf.d),
       ...M.listes.map((l) => { const t = M.tick(e.id, l.cle); return t ? (t.n ? `n°${t.n} ` : "") + (t.d ? t.d.split("-").reverse().join("/") : "✓") : ""; }), e.id];
   });
   X.utils.book_append_sheet(wb, sheet(X, ["Espèce", "Nom latin", "Famille", "Liste rouge mondiale", "Étiquette de l'espèce", "Étiquette best of", "Étiquette lifer", "Déjà photographié", "Règle de coche", "Autres noms", "Lifer", "Photo France", ...M.listes.map((l) => l.nom), "ID"],
@@ -76,8 +76,8 @@ export async function exportXlsx(M) {
 
   // ---- every photo of every species (best of, lifer, first photos, photos of the ticks)
   const pr = [];
-  owned.forEach((e) => M.allPhotos(e.id).forEach((p) => pr.push([e.n, p.label || "", xdate(p.d), p.h || "", p.file || "", lab(p.q), p.zone || "", p.nv ? "oui" : "", p.page || ""])));
-  X.utils.book_append_sheet(wb, sheet(X, ["Espèce", "Rôle", "Date", "Heure", "Fichier d'origine", "Étiquette", "Zone", "Date non vérifiée", "Page Flickr"], pr, [24, 40, 11, 7, 30, 13, 10, 12, 30]), "Photos");
+  owned.forEach((e) => M.allPhotos(e.id).forEach((p) => pr.push([e.n, p.label || "", xdate(p.d), p.h || "", p.file || "", lab(p.q), M.indOf(e.id, p).map(indivName).join(", "), p.zone || "", p.nv ? "oui" : "", p.page || ""])));
+  X.utils.book_append_sheet(wb, sheet(X, ["Espèce", "Rôle", "Date", "Heure", "Fichier d'origine", "Étiquette", "Individu", "Zone", "Date non vérifiée", "Page Flickr"], pr, [24, 40, 11, 7, 30, 13, 18, 10, 12, 30]), "Photos");
 
   // ---- the tasks still open
   const tasks = M.db.taches.filter((t) => !t.fait).map((t) => [t.cat || "", t.sid ? M.name(t.sid) : "", t.cle ? L(t.cle).nom : "", t.quoi || (t.kind === "choose-date" ? `date ${t.src || "cocheurs"} : ${(t.other || "").split("-").reverse().join("/")}` : ""), t.det || ""]);

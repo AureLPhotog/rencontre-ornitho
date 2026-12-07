@@ -1,5 +1,5 @@
 // Rencontre Ornitho: router, shell and the read-only screens.
-import { $, $$, esc, norm, plural, fmtDay, fmtShort, MOIS, MOIS_C, todayIso, yearOf, isFrance, store, toast, srcName, QUALITES, qualite, qTag, byFr, cmp, uid } from "./util.js";
+import { $, $$, esc, norm, plural, fmtDay, fmtShort, MOIS, MOIS_C, todayIso, yearOf, isFrance, store, toast, srcName, QUALITES, qualite, qTag, byFr, cmp, uid, INDIV, indivName } from "./util.js";
 import { Store } from "./store.js";
 import { buildModel, PHOTO_FR, LIFERS, VU } from "./model.js";
 import { renderAdd, renderEdit } from "./form.js";
@@ -124,9 +124,16 @@ new MutationObserver(() => hydrate(view)).observe(view, { childList: true, subtr
 // several photos of one species (photo of the tick, first photo, best photo): arrows to go from one to the other
 // del: the species, to offer « Supprimer » on each photo
 // tag: for each photo, the label to show and change in one tap ({ cur, host }), or null
-export function phSlider(photos, name, { del, tag } = {}) {
+// the individual on a photo: Mâle / Femelle (not for a species without dimorphism), Juvénile / Immature / Adulte, Nuptial
+const indPick = (sid, p) => {
+  const k = M.indKey(p); if (!k) return "";
+  const cur = M.indOf(sid, p), nd = M.typesOf(sid).nd;
+  return `<span class="qpick qmini ind" data-ind="${esc(sid)}" data-ik="${esc(k)}"><span class="qwhat">Individu</span>${INDIV.filter((x) => !(nd && x.g === "sexe")).map((x) => `<button type="button" class="qtag${cur.includes(x.v) ? " on" : ""}" style="--c:${x.g === "sexe" ? "#7A3E9D" : x.g === "age" ? "#0A7895" : "#B9531F"}" data-iv="${x.v}" aria-pressed="${cur.includes(x.v)}" title="${esc(x.long || x.t)}">${x.t}</button>`).join("")}</span>`;
+};
+const indText = (sid, p) => M.indOf(sid, p).map(indivName).join(", ");
+export function phSlider(photos, name, { del, tag, ind } = {}) {
   if (!photos.length) return "";
-  return `<div class="phs" data-i="0">${photos.map((p, i) => `<figure class="phs-f"${i ? " hidden" : ""} data-when="${esc(p.d ? fmtDay(p.d) + (p.h ? " à " + p.h : "") : "")}">${phImg(p.img || p.url, name)}<figcaption><b>${esc(p.label)}</b>${qTag(p.q)}${p.d ? " · " + esc(fmtShort(p.d)) + (p.h ? " à " + esc(p.h) : "") : ""}${p.nv ? ' · <span class="miss">date non vérifiée</span>' : ""}${p.zone && p.zone !== "France" ? " · " + esc(p.zone) : ""}<small>${esc(p.file || "")}${p.page ? ` · <a href="${esc(p.page)}" target="_blank" rel="noopener">voir sur Flickr</a>` : ""}${del ? ` · <button type="button" class="linkish ph-x" data-phdel="${esc(p.img || p.url)}" data-sid="${esc(del)}">Supprimer</button>` : ""}</small>${(() => { const t = tag && tag(p); return t ? qPick(t.cur, t.host, "Étiquette de cette photo") : ""; })()}</figcaption></figure>`).join("")}${photos.length > 1 ? `<button type="button" class="phs-b prev" aria-label="Photo précédente">‹</button><button type="button" class="phs-b next" aria-label="Photo suivante">›</button><span class="phs-n">1 / ${photos.length}</span>` : ""}</div>`;
+  return `<div class="phs" data-i="0">${photos.map((p, i) => `<figure class="phs-f"${i ? " hidden" : ""} data-when="${esc(p.d ? fmtDay(p.d) + (p.h ? " à " + p.h : "") : "")}"${ind ? ` data-indt="${esc(indText(ind, p))}"` : ""}>${phImg(p.img || p.url, name)}<figcaption><b>${esc(p.label)}</b>${qTag(p.q)}${p.d ? " · " + esc(fmtShort(p.d)) + (p.h ? " à " + esc(p.h) : "") : ""}${p.nv ? ' · <span class="miss">date non vérifiée</span>' : ""}${p.zone && p.zone !== "France" ? " · " + esc(p.zone) : ""}<small>${esc(p.file || "")}${p.page ? ` · <a href="${esc(p.page)}" target="_blank" rel="noopener">voir sur Flickr</a>` : ""}${del ? ` · <button type="button" class="linkish ph-x" data-phdel="${esc(p.img || p.url)}" data-sid="${esc(del)}">Supprimer</button>` : ""}</small>${(() => { const t = tag && tag(p); return t ? qPick(t.cur, t.host, "Étiquette de cette photo") : ""; })()}${ind ? indPick(ind, p) : ""}</figcaption></figure>`).join("")}${photos.length > 1 ? `<button type="button" class="phs-b prev" aria-label="Photo précédente">‹</button><button type="button" class="phs-b next" aria-label="Photo suivante">›</button><span class="phs-n">1 / ${photos.length}</span>` : ""}</div>`;
 }
 export function wirePhotos(root) {
   $$(".phs:not([data-w])", root).forEach((box) => {
@@ -153,7 +160,7 @@ document.addEventListener("click", (ev) => {
 const lbCap = (f, im) => {
   const when = f && f.dataset.when, file = f && $("figcaption small", f), sp = (im && (im.dataset.alt || im.alt)) || "";
   const fname = f && f.dataset.file != null ? f.dataset.file : file && file.firstChild && file.firstChild.nodeType === 3 ? file.firstChild.textContent.replace(/ · $/, "") : "";
-  return [sp ? (f && f.dataset.sid ? `<a href="#/espece/${esc(f.dataset.sid)}"><b>${esc(sp)}</b></a>` : `<b>${esc(sp)}</b>`) : "", when ? esc(when) + (/ à \d/.test(when) ? "" : " · heure inconnue") : "", fname ? esc(fname) : ""].filter(Boolean).join(" · ");
+  return [sp ? (f && f.dataset.sid ? `<a href="#/espece/${esc(f.dataset.sid)}"><b>${esc(sp)}</b></a>` : `<b>${esc(sp)}</b>`) : "", f && f.dataset.indt ? esc(f.dataset.indt) : "", when ? esc(when) + (/ à \d/.test(when) ? "" : " · heure inconnue") : "", fname ? esc(fname) : ""].filter(Boolean).join(" · ");
 };
 const lbSrc = (im) => (im.src ? Promise.resolve(im.src) : /^https?:/.test(im.dataset.ph || "") ? Promise.resolve(im.dataset.ph) : im.dataset.ph ? S.imageUrl(im.dataset.ph) : Promise.resolve(null));
 document.addEventListener("click", (ev) => {
@@ -313,6 +320,21 @@ function wireQuickTags(root) {
     toast(v ? `Étiquette : ${qualite(v).court}.` : "Étiquette retirée.");
   }, true);
 }
+// a tap on Mâle, Juvénile…: one of each group (sexe, âge), Nuptial on its own; again: removed
+function keepSliders() {
+  const at = $$(".phs", view).map((x) => +x.dataset.i || 0), y = scrollY;
+  setTimeout(() => { $$(".phs", view).forEach((x, k) => { const i = at[k] || 0, fs = $$(".phs-f", x); if (!i || i >= fs.length) return; x.dataset.i = i; fs.forEach((f, j) => { f.hidden = j !== i; }); const n = $(".phs-n", x); if (n) n.textContent = `${i + 1} / ${fs.length}`; hydrate(x); }); scrollTo(0, y); }, 0);
+}
+document.addEventListener("click", (ev) => {
+  const b = ev.target.closest("[data-iv]"), host = b && b.closest("[data-ind]"); if (!host) return;
+  ev.preventDefault(); ev.stopPropagation();
+  const sid = host.dataset.ind, k = host.dataset.ik, e = M.esp.get(sid); if (!e) return;
+  const v = b.dataset.iv, g = (INDIV.find((x) => x.v === v) || {}).g, cur = ((e.ind || {})[k] || []).slice();
+  const next = cur.includes(v) ? cur.filter((x) => x !== v) : [...cur.filter((x) => (INDIV.find((y) => y.v === x) || {}).g !== g), v];
+  const ind = { ...(e.ind || {}) }; if (next.length) ind[k] = INDIV.map((x) => x.v).filter((x) => next.includes(x)); else delete ind[k];
+  keepSliders();
+  S.apply({ kind: "set-espece", id: sid, patch: { ind: Object.keys(ind).length ? ind : null } }, `Individu sur la photo : ${e.n} → ${next.length ? next.map(indivName).join(", ") : "aucun"}`);
+}, true);
 const spThumb = (sid) => { const p = M.allPhotos(sid)[0]; return `<span class="sp-th">${p ? phImg(p.img || p.url, M.name(sid)) : ""}</span>`; };
 function spRow(e, from) {
   const m = M.bySp.get(e.id) || new Map(), lif = M.tick(e.id, LIFERS);
@@ -355,21 +377,22 @@ function albumPhotos(f, cle) {
   return out;
 }
 function screenAlbum() {
-  const A = Object.assign({ f: "all", cle: LIFERS, q: "", s: "date", det: true }, UI.album || {});
+  const A = Object.assign({ f: "all", cle: LIFERS, q: "", s: "date", det: true, iv: "" }, UI.album || {});
   const lists = M.listes.filter((l) => (M.db.coches[l.cle] || []).length);
   view.innerHTML = `<div class="screen keep-scroll"><h2>Album</h2>
     <div class="tools"><div class="seg" role="group" aria-label="Photos">${[["all", "Toutes"], ["best", "Best of"], ["liste", "D'une liste"]].map(([k, t]) => `<button type="button" data-alf="${k}" aria-pressed="${A.f === k}">${t}</button>`).join("")}</div>
       <select class="field" id="al-l" ${A.f === "liste" ? "" : "hidden"}>${lists.map((l) => `<option value="${l.cle}" ${l.cle === A.cle ? "selected" : ""}>${esc(l.nom)}</option>`).join("")}</select></div>
     <div class="tools"><select class="field" id="al-q"><option value="">Toutes les étiquettes</option>${QUALITES.map((x) => `<option value="${esc(x.v)}" ${x.v === A.q ? "selected" : ""}>${esc(x.court)}</option>`).join("")}<option value="-" ${A.q === "-" ? "selected" : ""}>Sans étiquette</option></select>
+      <select class="field" id="al-i"><option value="">Tous les individus</option>${INDIV.map((x) => `<option value="${x.v}" ${x.v === A.iv ? "selected" : ""}>${esc(x.t)}</option>`).join("")}<option value="-" ${A.iv === "-" ? "selected" : ""}>Individu non indiqué</option></select>
       <div class="seg" role="group" aria-label="Trier">${[["date", "Récentes"], ["old", "Anciennes"], ["nom", "Espèce"]].map(([k, t]) => `<button type="button" data-als="${k}" aria-pressed="${A.s === k}">${t}</button>`).join("")}</div>
       <button type="button" class="btn" id="al-det" aria-pressed="${A.det}">${A.det ? "Masquer les détails" : "Afficher les détails"}</button></div>
     <p class="cap" id="al-n"></p><div class="album${A.det ? "" : " nodet"}" id="al-g"></div><div class="row"><button type="button" class="btn" id="al-more" hidden>Voir plus</button></div></div>`;
   let ps = [], shown = 0;
-  const card = (p) => `<figure class="al-f" data-when="${esc(p.d ? fmtDay(p.d) + (p.h ? " à " + p.h : "") : "")}" data-file="${esc(p.file || "")}" data-sid="${esc(p.sid)}">${phImg(p.img || p.url, M.name(p.sid))}<figcaption><a href="#/espece/${esc(p.sid)}">${esc(M.name(p.sid))}</a>${qTag(p.q)}<small>${p.d ? esc(fmtShort(p.d)) : "sans date"}${p.label ? " · " + esc(p.label) : ""}</small></figcaption></figure>`;
+  const card = (p) => { const it = indText(p.sid, p); return `<figure class="al-f" data-when="${esc(p.d ? fmtDay(p.d) + (p.h ? " à " + p.h : "") : "")}" data-file="${esc(p.file || "")}" data-sid="${esc(p.sid)}" data-indt="${esc(it)}">${phImg(p.img || p.url, M.name(p.sid))}<figcaption><a href="#/espece/${esc(p.sid)}">${esc(M.name(p.sid))}</a>${qTag(p.q)}<small>${it ? `<b>${esc(it)}</b> · ` : ""}${p.d ? esc(fmtShort(p.d)) : "sans date"}${p.label ? " · " + esc(p.label) : ""}</small></figcaption></figure>`; };
   const more = () => { const n = Math.min(ps.length, shown + 90); $("#al-g").insertAdjacentHTML("beforeend", ps.slice(shown, n).map(card).join("")); shown = n; $("#al-more").hidden = shown >= ps.length; if (!$("#al-more").hidden) $("#al-more").textContent = `Voir plus (${ps.length - shown})`; };
   const redraw = () => {
     saveUI({ album: A });
-    ps = albumPhotos(A.f, A.cle).filter((p) => !A.q || (A.q === "-" ? !p.q : p.q === A.q));
+    ps = albumPhotos(A.f, A.cle).filter((p) => !A.q || (A.q === "-" ? !p.q : p.q === A.q)).filter((p) => !A.iv || (A.iv === "-" ? !M.indOf(p.sid, p).length : M.indOf(p.sid, p).includes(A.iv)));
     ps.sort(A.s === "nom" ? (a, b) => byFr(M.name(a.sid), M.name(b.sid)) || cmp(a.d || "", b.d || "") : A.s === "old" ? (a, b) => cmp((a.d || "9") + (a.h || ""), (b.d || "9") + (b.h || "")) : (a, b) => cmp((b.d || "") + (b.h || ""), (a.d || "") + (a.h || "")));
     $("#al-n").textContent = `${ps.length} ${plural(ps.length, "photo")} · ${new Set(ps.map((p) => p.sid)).size} ${plural(new Set(ps.map((p) => p.sid)).size, "espèce")}`;
     $("#al-g").innerHTML = ""; shown = 0; more();
@@ -378,6 +401,7 @@ function screenAlbum() {
   $$("[data-als]").forEach((b) => b.addEventListener("click", () => { A.s = b.dataset.als; $$("[data-als]").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); redraw(); }));
   $("#al-l").addEventListener("change", (e) => { A.cle = e.target.value; redraw(); });
   $("#al-q").addEventListener("change", (e) => { A.q = e.target.value; redraw(); });
+  $("#al-i").addEventListener("change", (e) => { A.iv = e.target.value; redraw(); });
   $("#al-more").addEventListener("click", more);
   // the details under the photos: shown or not (always shown on the photo opened big)
   $("#al-det").addEventListener("click", (e) => { A.det = !A.det; saveUI({ album: A }); $("#al-g").classList.toggle("nodet", !A.det); e.target.setAttribute("aria-pressed", String(A.det)); e.target.textContent = A.det ? "Masquer les détails" : "Afficher les détails"; });
@@ -615,7 +639,7 @@ function screenTick(cle, id) {
       <h1><a class="sp-link" href="#/espece/${esc(t.e)}?l=${esc(cle)}">${esc(e.n)}</a>${qTag(t.q)}${qTag(M.bestQ(t.e), "best")}</h1>
       <p class="cap">${e.sc ? `<i>${esc(e.sc)}</i>` : ""}</p></header>
     <a class="btn btn-primary" href="#/espece/${esc(t.e)}?l=${esc(cle)}">Page de l'espèce : toutes les listes et toutes les photos →</a>
-    ${photos.length ? `<section class="sp-photos">${phSlider(photos, e.n, { del: t.e })}</section>` : ""}
+    ${photos.length ? `<section class="sp-photos">${phSlider(photos, e.n, { del: t.e, ind: t.e })}</section>` : ""}
     <div class="qrow"><span class="cap">Étiquette de la photo de cette coche${twins.length ? " (vaut aussi pour la même observation dans ses autres listes)" : ""}</span><div class="qpick" role="group" aria-label="Étiquette de la photo">${QUALITES.map((x) => `<button type="button" class="qtag${t.q === x.v ? " on" : ""}" style="--c:${x.c}" data-tq="${esc(x.v)}" aria-pressed="${t.q === x.v}">${x.court}</button>`).join("")}</div>${M.bestQ(t.e) ? `<span class="cap">Photo best of de l'espèce : ${qTag(M.bestQ(t.e), "best")}</span>` : ""}</div>
     <ul class="plain tkinfo"><li><b>Date</b> ${t.d ? esc(fmtDay(t.d)) : "<em>sans date</em>"}${t.sd ? ` <small>(${esc(srcName(t.sd))})</small>` : ""}</li>
       <li><b>Lieu</b> ${t.l ? esc(t.l) : "<em>sans nom</em>"}${t.lat != null ? ` · <a href="https://www.openstreetmap.org/?mlat=${t.lat}&mlon=${t.lon}#map=15/${t.lat}/${t.lon}" target="_blank" rel="noopener">${t.lat}, ${t.lon}</a>` : " · <em>sans coordonnées</em>"}${t.sl ? ` <small>(${esc(srcName(t.sl))})</small>` : ""}${t.l || t.lat != null ? ` <a class="linkish" href="${placeHref(t)}">repositionner ce lieu</a>` : ""}</li>
@@ -812,9 +836,13 @@ const photoTag = (sid) => {
   };
 };
 // ---------- one species ----------
-// types d'individus déjà photographiés pour l'espèce (cases cochées à la main sur la fiche) : j = juvénile, f = femelle ou type femelle, m = mâle
-// nd = pas de dimorphisme connu sur l'espèce : à la place des cases femelle / mâle
-const TYPES_INDIV = [{ v: "j", t: "Juvénile" }, { v: "f", t: "Femelle ou type femelle" }, { v: "m", t: "Mâle" }, { v: "nd", t: "Pas de dimorphisme sur cette espèce" }];
+// what the species has been photographed as: from the individuals marked on its photos (📷), or ticked by hand here;
+// « Pas de dimorphisme sur cette espèce » takes the place of Mâle / Femelle
+const typesHtml = (sid) => {
+  const T = M.typesOf(sid);
+  return `${INDIV.filter((x) => !(T.nd && x.g === "sexe")).map((x) => { const on = T.all.has(x.v), auto = T.photo.has(x.v);
+    return `<button type="button" class="qtag${on ? " on" : ""}${auto ? " auto" : ""}" style="--c:#0A7895" data-ty="${x.v}" aria-pressed="${on}" title="${auto ? "D'après tes photos" : esc(x.long || x.t)}">${auto ? "📷 " : ""}${esc(x.long || x.t)}</button>`; }).join("")}<button type="button" class="qtag${T.nd ? " on" : ""} ty-nd" style="--c:#6B7280" data-ty="nd" aria-pressed="${T.nd}">Pas de dimorphisme sur cette espèce</button>`;
+};
 function screenSpecies(sid, q) {
   const e = M.esp.get(sid); if (!e) return go("#/");
   // previous / next species of the list we came from (arrows, swipe left or right, keyboard arrows)
@@ -837,8 +865,8 @@ function screenSpecies(sid, q) {
     return { lat: ts[0].lat, lon: ts[0].lon, ...style, html: `<div class="pop">${phSlider(photos, e.n)}<div class="pop-ticks">${ts.map((t) => `<a class="chip-s" ${cstyle(t.cle)} href="#/coche/${t.cle}/${t.id}">${esc(L(t.cle).nom)}${M.rankOf(t) ? " n°" + M.rankOf(t) : ""}</a>`).join(" ")}</div><small>${[...new Set(ts.map((t) => t.d ? fmtShort(t.d) : ""))].filter(Boolean).join(", ")}${ts[0].l ? " · " + esc(ts[0].l) : ""}</small></div>` };
   });
   view.innerHTML = `<div class="screen">
-    ${navBar}<header class="phead"><a class="back" href="javascript:history.back()">← Retour</a><h1>${esc(e.n)}</h1><p class="cap">${[e.sc ? `<i>${esc(e.sc)}</i>` : "", e.fa ? esc(e.fa) : ""].filter(Boolean).join(" · ")}${e.lr ? ` · Liste rouge mondiale <span class="lr lr-${esc(String(e.lr).slice(0, 2).toLowerCase())}">${esc(e.lr)}</span>` : ""}</p>${st ? `<p class="cap">Statut en France : ${st}</p>` : ""}<p class="cap">Étiquette best of : ${e.q ? (qualite(e.q) ? qTag(e.q, "best") : esc(e.q)) : M.liferQ(sid) ? `aucune, l'espèce prend celle de la photo lifer ${qTag(M.liferQ(sid))}` : "aucune"}${e.q && !M.bestPhoto(sid) ? ` <small>(du Sheet : pas encore de photo best of dans l'appli)</small>` : ""}</p>${e.compte ? `<p class="tkwarn">⚠ ${esc(e.compte)}</p>` : ""}<div class="qrow" id="sp-types"><span class="cap">Déjà photographié :</span><div class="qpick" role="group" aria-label="Types d'individus photographiés">${TYPES_INDIV.filter((x) => !((e.ty || []).includes("nd") && (x.v === "f" || x.v === "m"))).map((x) => `<button type="button" class="qtag${(e.ty || []).includes(x.v) ? " on" : ""}${x.v === "nd" ? " ty-nd" : ""}" style="--c:${x.v === "nd" ? "#6B7280" : "#0A7895"}" data-ty="${x.v}" aria-pressed="${(e.ty || []).includes(x.v)}">${x.t}</button>`).join("")}</div></div></header>
-    ${(() => { const ph = M.allPhotos(sid); return ph.length ? `<section class="sp-photos">${phSlider(ph, e.n, { del: sid, tag: photoTag(sid) })}</section>` : ""; })()}
+    ${navBar}<header class="phead"><a class="back" href="javascript:history.back()">← Retour</a><h1>${esc(e.n)}</h1><p class="cap">${[e.sc ? `<i>${esc(e.sc)}</i>` : "", e.fa ? esc(e.fa) : ""].filter(Boolean).join(" · ")}${e.lr ? ` · Liste rouge mondiale <span class="lr lr-${esc(String(e.lr).slice(0, 2).toLowerCase())}">${esc(e.lr)}</span>` : ""}</p>${st ? `<p class="cap">Statut en France : ${st}</p>` : ""}<p class="cap">Étiquette best of : ${e.q ? (qualite(e.q) ? qTag(e.q, "best") : esc(e.q)) : M.liferQ(sid) ? `aucune, l'espèce prend celle de la photo lifer ${qTag(M.liferQ(sid))}` : "aucune"}${e.q && !M.bestPhoto(sid) ? ` <small>(du Sheet : pas encore de photo best of dans l'appli)</small>` : ""}</p>${e.compte ? `<p class="tkwarn">⚠ ${esc(e.compte)}</p>` : ""}<div class="qrow" id="sp-types"><span class="cap">Déjà photographié :</span><div class="qpick" role="group" aria-label="Types d'individus photographiés">${typesHtml(sid)}</div></div></header>
+    ${(() => { const ph = M.allPhotos(sid); return ph.length ? `<section class="sp-photos">${phSlider(ph, e.n, { del: sid, tag: photoTag(sid), ind: sid })}</section>` : ""; })()}
     ${blocks ? `<ul class="plain">${blocks}</ul>` : `<p class="empty">Pas encore cochée.</p>`}
     ${pts.length ? `<div><div class="minimap" id="mm"></div><p class="maplegend"><span style="--c:#D7263D"></span>lifer photo <span style="--c:#2E9B4F"></span>photo France <span style="--c:#D7263D;--s:#2E9B4F"></span>les deux au même endroit <span style="--c:#0A7895"></span>autres listes</p></div>` : ""}
     <a class="btn btn-primary" href="#/ajout?e=${encodeURIComponent(sid)}">Ajouter une coche pour cette espèce</a>
@@ -865,11 +893,13 @@ function screenSpecies(sid, q) {
     onKey = (ev) => { if (ev.target.closest("input, textarea, select")) return; if (ev.key === "ArrowLeft") move(prev); if (ev.key === "ArrowRight") move(next); };
   }
   $$("[data-ty]").forEach((b) => b.addEventListener("click", () => {
-    const cur = new Set(M.esp.get(sid).ty || []);
-    if (cur.has(b.dataset.ty)) cur.delete(b.dataset.ty); else cur.add(b.dataset.ty);
-    const ty = TYPES_INDIV.map((x) => x.v).filter((v) => cur.has(v));
-    S.apply({ kind: "set-espece", id: sid, patch: { ty: ty.length ? ty : null } }, `Types photographiés : ${e.n} → ${ty.length ? ty.map((v) => TYPES_INDIV.find((x) => x.v === v).t).join(", ") : "aucun"}`);
-    const y = scrollY; screenSpecies(sid, q); scrollTo(0, y);
+    const T = M.typesOf(sid), v = b.dataset.ty;
+    if (v !== "nd" && T.photo.has(v) && !T.manual.has(v)) { toast("Ça vient de tes photos : retire « " + indivName(v) + " » sur la photo concernée."); return; }
+    const cur = new Set([...T.manual, ...(T.nd ? ["nd"] : [])]);
+    if (cur.has(v)) cur.delete(v); else cur.add(v);
+    const ty = [...INDIV.map((x) => x.v), "nd"].filter((x) => cur.has(x));
+    keepSliders();
+    S.apply({ kind: "set-espece", id: sid, patch: { ty: ty.length ? ty : null } }, `Déjà photographié : ${e.n} → ${ty.length ? ty.map((x) => (x === "nd" ? "pas de dimorphisme" : indivName(x))).join(", ") : "rien"}`);
   }));
   $("#names").addEventListener("submit", (ev) => {
     ev.preventDefault();

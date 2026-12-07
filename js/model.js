@@ -130,6 +130,14 @@ export function buildModel(db) {
   M.liferQ = (sid) => { const t = M.tick(sid, LIFERS); return (t && t.q) || null; };
   M.spQ = (sid) => M.bestQ(sid) || M.liferQ(sid);
   // one picture whatever its copy: same shooting day and time, same original file name
+  // the individual on each photo (Mâle, Juvénile, Nuptial…), kept on the species, by photo; and what the species has
+  // been photographed as: those of its photos, and those ticked by hand on its page (ty; « j » is the old Juvénile)
+  M.indKey = (p) => (p ? M.picKey(p) || p.img || p.url || null : null);
+  M.indOf = (sid, p) => { const k = M.indKey(p), m = (M.esp.get(sid) || {}).ind || {}; return (k && m[k]) || []; };
+  M.typesOf = (sid) => {
+    const e = M.esp.get(sid) || {}, photo = new Set(Object.values(e.ind || {}).flat()), manual = new Set((e.ty || []).map((v) => (v === "j" ? "juv" : v)));
+    const nd = manual.has("nd"); manual.delete("nd"); return { photo, manual, nd, all: new Set([...photo, ...manual]) };
+  };
   M.picKey = (p) => (p && p.file && p.d ? [p.d, p.h || "", String(p.file).toLowerCase().replace(/\.(jpe?g|cr[23]|nef|arw|dng|tiff?|png|heic)$/, "")].join("|") : null);
   const allMemo = new Map();
   M.allPhotos = (sid) => { if (!allMemo.has(sid)) allMemo.set(sid, allPhotosOf(sid)); return allMemo.get(sid); };
