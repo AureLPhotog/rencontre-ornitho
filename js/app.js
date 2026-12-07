@@ -1,5 +1,5 @@
 // Rencontre Ornitho: router, shell and the read-only screens.
-import { $, $$, esc, norm, plural, fmtDay, fmtShort, MOIS, MOIS_C, todayIso, yearOf, isFrance, store, toast, srcName, QUALITES, qualite, qTag, byFr, cmp, uid, INDIV, indivName } from "./util.js";
+import { $, $$, esc, norm, plural, fmtDay, fmtShort, MOIS, MOIS_C, todayIso, yearOf, isFrance, store, toast, srcName, QUALITES, qualite, qTag, byFr, cmp, uid, INDIV, indivName, SP_FLAGS } from "./util.js";
 import { Store } from "./store.js";
 import { buildModel, PHOTO_FR, LIFERS, VU } from "./model.js";
 import { renderAdd, renderEdit } from "./form.js";
@@ -127,8 +127,8 @@ new MutationObserver(() => hydrate(view)).observe(view, { childList: true, subtr
 // the individual on a photo: Mâle / Femelle (not for a species without dimorphism), Juvénile / Immature / Adulte, Nuptial
 const indPick = (sid, p) => {
   const k = M.indKey(p); if (!k) return "";
-  const cur = M.indOf(sid, p), nd = M.typesOf(sid).nd;
-  return `<span class="qpick qmini ind" data-ind="${esc(sid)}" data-ik="${esc(k)}"><span class="qwhat">Individu</span>${INDIV.filter((x) => !(nd && x.g === "sexe")).map((x) => `<button type="button" class="qtag${cur.includes(x.v) ? " on" : ""}" style="--c:${x.g === "sexe" ? "#7A3E9D" : x.g === "age" ? "#0A7895" : "#B9531F"}" data-iv="${x.v}" aria-pressed="${cur.includes(x.v)}" title="${esc(x.long || x.t)}">${x.t}</button>`).join("")}</span>`;
+  const cur = M.indOf(sid, p), hide = M.typesOf(sid).hide;
+  return `<span class="qpick qmini ind" data-ind="${esc(sid)}" data-ik="${esc(k)}"><span class="qwhat">Individu</span>${INDIV.filter((x) => !hide.has(x.g)).map((x) => `<button type="button" class="qtag${cur.includes(x.v) ? " on" : ""}" style="--c:${x.g === "sexe" ? "#7A3E9D" : x.g === "age" ? "#0A7895" : "#B9531F"}" data-iv="${x.v}" aria-pressed="${cur.includes(x.v)}" title="${esc(x.long || x.t)}">${x.t}</button>`).join("")}</span>`;
 };
 const indText = (sid, p) => M.indOf(sid, p).map(indivName).join(", ");
 export function phSlider(photos, name, { del, tag, ind } = {}) {
@@ -841,8 +841,8 @@ const photoTag = (sid) => {
 // « Pas de dimorphisme sur cette espèce » takes the place of Mâle / Femelle
 const typesHtml = (sid) => {
   const T = M.typesOf(sid);
-  return `${INDIV.filter((x) => !(T.nd && x.g === "sexe")).map((x) => { const on = T.all.has(x.v), auto = T.photo.has(x.v);
-    return `<button type="button" class="qtag${on ? " on" : ""}${auto ? " auto" : ""}" style="--c:#0A7895" data-ty="${x.v}" aria-pressed="${on}" title="${auto ? "D'après tes photos" : esc(x.long || x.t)}">${auto ? "📷 " : ""}${esc(x.long || x.t)}</button>`; }).join("")}<button type="button" class="qtag${T.nd ? " on" : ""} ty-nd" style="--c:#6B7280" data-ty="nd" aria-pressed="${T.nd}">Pas de dimorphisme sur cette espèce</button>`;
+  return `${INDIV.filter((x) => !T.hide.has(x.g)).map((x) => { const on = T.all.has(x.v), auto = T.photo.has(x.v);
+    return `<button type="button" class="qtag${on ? " on" : ""}${auto ? " auto" : ""}" style="--c:#0A7895" data-ty="${x.v}" aria-pressed="${on}" title="${auto ? "D'après tes photos" : esc(x.long || x.t)}">${auto ? "📷 " : ""}${esc(x.long || x.t)}</button>`; }).join("")}${SP_FLAGS.map((f) => `<button type="button" class="qtag${T.flags.has(f.v) ? " on" : ""} ty-nd" style="--c:#6B7280" data-ty="${f.v}" aria-pressed="${T.flags.has(f.v)}">${esc(f.t)}</button>`).join("")}`;
 };
 function screenSpecies(sid, q) {
   const e = M.esp.get(sid); if (!e) return go("#/");
@@ -895,12 +895,12 @@ function screenSpecies(sid, q) {
   }
   $$("[data-ty]").forEach((b) => b.addEventListener("click", () => {
     const T = M.typesOf(sid), v = b.dataset.ty;
-    if (v !== "nd" && T.photo.has(v) && !T.manual.has(v)) { toast("Ça vient de tes photos : retire « " + indivName(v) + " » sur la photo concernée."); return; }
-    const cur = new Set([...T.manual, ...(T.nd ? ["nd"] : [])]);
+    if (!SP_FLAGS.some((f) => f.v === v) && T.photo.has(v) && !T.manual.has(v)) { toast("Ça vient de tes photos : retire « " + indivName(v) + " » sur la photo concernée."); return; }
+    const cur = new Set([...T.manual, ...T.flags]);
     if (cur.has(v)) cur.delete(v); else cur.add(v);
-    const ty = [...INDIV.map((x) => x.v), "nd"].filter((x) => cur.has(x));
+    const ty = [...INDIV.map((x) => x.v), ...SP_FLAGS.map((f) => f.v)].filter((x) => cur.has(x));
     keepSliders();
-    S.apply({ kind: "set-espece", id: sid, patch: { ty: ty.length ? ty : null } }, `Déjà photographié : ${e.n} → ${ty.length ? ty.map((x) => (x === "nd" ? "pas de dimorphisme" : indivName(x))).join(", ") : "rien"}`);
+    S.apply({ kind: "set-espece", id: sid, patch: { ty: ty.length ? ty : null } }, `Déjà photographié : ${e.n} → ${ty.length ? ty.map((x) => (SP_FLAGS.find((f) => f.v === x) || {}).t || indivName(x)).join(", ") : "rien"}`);
   }));
   $("#names").addEventListener("submit", (ev) => {
     ev.preventDefault();

@@ -31,8 +31,10 @@ export const srcName = (k) => SOURCES[k] || (k ? k : "source inconnue");
 export const INDIV = [
   { v: "m", t: "Mâle", g: "sexe" }, { v: "f", t: "Femelle", long: "Femelle ou type femelle", g: "sexe" },
   { v: "juv", t: "Juvénile", g: "age" }, { v: "imm", t: "Immature", g: "age" }, { v: "ad", t: "Adulte", g: "age" },
-  { v: "nup", t: "Nuptial", g: "nup" },
+  { v: "nup", t: "Nuptial", long: "Plumage nuptial", g: "plum" }, { v: "inter", t: "Internuptial", long: "Plumage internuptial", g: "plum" },
 ];
+// what a species has not: no dimorphism (no Mâle / Femelle), the same plumage all year (no nuptial / internuptial)
+export const SP_FLAGS = [{ v: "nd", t: "Pas de dimorphisme sur cette espèce", hides: "sexe" }, { v: "pa", t: "Même plumage toute l'année", hides: "plum" }];
 export const indivName = (v) => (INDIV.find((x) => x.v === v) || {}).t || v;
 export const QUALITES = [
   { v: "Photo déjà masterclass", court: "Masterclass", c: "#7A3E9D" },

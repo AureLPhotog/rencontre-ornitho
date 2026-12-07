@@ -1,5 +1,5 @@
 // Excel export (everything the app knows, one sheet per subject) and the exact JSON backup.
-import { todayIso, isFrance, srcName, qualite, cmp, byFr, INDIV, indivName } from "./util.js";
+import { todayIso, isFrance, srcName, qualite, cmp, byFr, INDIV, indivName, SP_FLAGS } from "./util.js";
 
 function download(name, blob) {
   const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name;
@@ -56,7 +56,7 @@ export async function exportXlsx(M) {
   const owned = M.db.especes.filter((e) => M.bySp.has(e.id)).sort((a, b) => byFr(a.n, b.n));
   const sp = owned.map((e) => {
     const lif = M.tick(e.id, "lifers"), pf = M.tick(e.id, "photo-france");
-    return [e.n, e.sc || "", e.fa || "", e.lr || "", lab(M.spQ(e.id)), lab(e.q), lab(M.liferQ(e.id)), (() => { const T = M.typesOf(e.id); return [...(T.nd ? ["pas de dimorphisme"] : []), ...INDIV.filter((x) => T.all.has(x.v) && !(T.nd && x.g === "sexe")).map((x) => x.t.toLowerCase())].join(", "); })(), e.compte || "", (e.al || []).join(", "), xdate(lif && lif.d), xdate(pf && pf.d),
+    return [e.n, e.sc || "", e.fa || "", e.lr || "", lab(M.spQ(e.id)), lab(e.q), lab(M.liferQ(e.id)), (() => { const T = M.typesOf(e.id); return [...SP_FLAGS.filter((f) => T.flags.has(f.v)).map((f) => f.t.replace(" sur cette espèce", "").toLowerCase()), ...INDIV.filter((x) => T.all.has(x.v) && !T.hide.has(x.g)).map((x) => (x.long || x.t).toLowerCase())].join(", "); })(), e.compte || "", (e.al || []).join(", "), xdate(lif && lif.d), xdate(pf && pf.d),
       ...M.listes.map((l) => { const t = M.tick(e.id, l.cle); return t ? (t.n ? `n°${t.n} ` : "") + (t.d ? t.d.split("-").reverse().join("/") : "✓") : ""; }), e.id];
   });
   X.utils.book_append_sheet(wb, sheet(X, ["Espèce", "Nom latin", "Famille", "Liste rouge mondiale", "Étiquette de l'espèce", "Étiquette best of", "Étiquette lifer", "Déjà photographié", "Règle de coche", "Autres noms", "Lifer", "Photo France", ...M.listes.map((l) => l.nom), "ID"],

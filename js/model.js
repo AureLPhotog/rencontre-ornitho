@@ -136,7 +136,9 @@ export function buildModel(db) {
   M.indOf = (sid, p) => { const k = M.indKey(p), m = (M.esp.get(sid) || {}).ind || {}; return (k && m[k]) || []; };
   M.typesOf = (sid) => {
     const e = M.esp.get(sid) || {}, photo = new Set(Object.values(e.ind || {}).flat()), manual = new Set((e.ty || []).map((v) => (v === "j" ? "juv" : v)));
-    const nd = manual.has("nd"); manual.delete("nd"); return { photo, manual, nd, all: new Set([...photo, ...manual]) };
+    const flags = new Set(["nd", "pa"].filter((f) => manual.has(f))); flags.forEach((f) => manual.delete(f));
+    const hide = new Set([...(flags.has("nd") ? ["sexe"] : []), ...(flags.has("pa") ? ["plum"] : [])]);
+    return { photo, manual, flags, hide, nd: flags.has("nd"), all: new Set([...photo, ...manual]) };
   };
   M.picKey = (p) => (p && p.file && p.d ? [p.d, p.h || "", String(p.file).toLowerCase().replace(/\.(jpe?g|cr[23]|nef|arw|dng|tiff?|png|heic)$/, "")].join("|") : null);
   const allMemo = new Map();
