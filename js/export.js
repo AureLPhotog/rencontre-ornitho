@@ -56,11 +56,11 @@ export async function exportXlsx(M) {
   const owned = M.db.especes.filter((e) => M.bySp.has(e.id)).sort((a, b) => byFr(a.n, b.n));
   const sp = owned.map((e) => {
     const lif = M.tick(e.id, "lifers"), pf = M.tick(e.id, "photo-france");
-    return [e.n, e.sc || "", e.fa || "", e.lr || "", lab(M.spQ(e.id)), lab(e.q), lab(M.liferQ(e.id)), e.compte || "", (e.al || []).join(", "), xdate(lif && lif.d), xdate(pf && pf.d),
+    return [e.n, e.sc || "", e.fa || "", e.lr || "", lab(M.spQ(e.id)), lab(e.q), lab(M.liferQ(e.id)), (e.ty || []).includes("nd") ? ["pas de dimorphisme", ...((e.ty || []).includes("j") ? ["juvénile"] : [])].join(", ") : (e.ty || []).map((v) => ({ j: "juvénile", f: "femelle", m: "mâle" })[v]).filter(Boolean).join(", "), e.compte || "", (e.al || []).join(", "), xdate(lif && lif.d), xdate(pf && pf.d),
       ...M.listes.map((l) => { const t = M.tick(e.id, l.cle); return t ? (t.n ? `n°${t.n} ` : "") + (t.d ? t.d.split("-").reverse().join("/") : "✓") : ""; }), e.id];
   });
-  X.utils.book_append_sheet(wb, sheet(X, ["Espèce", "Nom latin", "Famille", "Liste rouge mondiale", "Étiquette de l'espèce", "Étiquette best of", "Étiquette lifer", "Règle de coche", "Autres noms", "Lifer", "Photo France", ...M.listes.map((l) => l.nom), "ID"],
-    sp, [24, 24, 18, 8, 13, 13, 13, 30, 30, 11, 11, ...M.listes.map(() => 16), 22]), "Espèces");
+  X.utils.book_append_sheet(wb, sheet(X, ["Espèce", "Nom latin", "Famille", "Liste rouge mondiale", "Étiquette de l'espèce", "Étiquette best of", "Étiquette lifer", "Déjà photographié", "Règle de coche", "Autres noms", "Lifer", "Photo France", ...M.listes.map((l) => l.nom), "ID"],
+    sp, [24, 24, 18, 8, 13, 13, 13, 22, 30, 30, 11, 11, ...M.listes.map(() => 16), 22]), "Espèces");
 
   // ---- the lists: how many species, with or without photo, without date
   const ls = M.listes.map((l) => {
