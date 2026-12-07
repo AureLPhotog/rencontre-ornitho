@@ -148,17 +148,43 @@ document.addEventListener("click", (ev) => {
   toast("Photo supprimée. « Annuler » dans À faire pour la remettre.");
   const y = scrollY; draw(location.hash); scrollTo(0, y);
 }, true);
-// a tap on a photo shows it big
-document.addEventListener("click", (ev) => {
-  const im = ev.target.closest("img.ph[src]"); if (!im || im.closest(".ph-pk")) return;
-  // under the photo: the species, the day and the time it was taken (when known)
-  const f = im.closest("figure"), when = f && f.dataset.when, file = f && $("figcaption small", f), sp = im.dataset.alt || im.alt || "";
+// a tap on a photo shows it big, with the species, the day and the time it was taken (when known) and the file;
+// in a set of photos (the Album, the photos of a species), ‹ › go to the previous / next one (arrows, swipe too)
+const lbCap = (f, im) => {
+  const when = f && f.dataset.when, file = f && $("figcaption small", f), sp = (im && (im.dataset.alt || im.alt)) || "";
   const fname = f && f.dataset.file != null ? f.dataset.file : file && file.firstChild && file.firstChild.nodeType === 3 ? file.firstChild.textContent.replace(/ · $/, "") : "";
-  const cap = [sp ? (f && f.dataset.sid ? `<a href="#/espece/${esc(f.dataset.sid)}"><b>${esc(sp)}</b></a>` : `<b>${esc(sp)}</b>`) : "", when ? esc(when) + (/ à \d/.test(when) ? "" : " · heure inconnue") : "", fname ? esc(fname) : ""].filter(Boolean).join(" · ");
-  const box = document.createElement("div"); box.className = "lightbox"; box.innerHTML = `<img src="${im.src}" alt="${esc(im.alt)}">${cap ? `<p class="lb-cap">${cap}</p>` : ""}<button type="button" aria-label="Fermer">×</button>`;
-  const close = () => { box.remove(); document.removeEventListener("keydown", esc_); };
-  const esc_ = (e) => { if (e.key === "Escape") close(); };
-  box.addEventListener("click", close); document.addEventListener("keydown", esc_); document.body.appendChild(box);
+  return [sp ? (f && f.dataset.sid ? `<a href="#/espece/${esc(f.dataset.sid)}"><b>${esc(sp)}</b></a>` : `<b>${esc(sp)}</b>`) : "", when ? esc(when) + (/ à \d/.test(when) ? "" : " · heure inconnue") : "", fname ? esc(fname) : ""].filter(Boolean).join(" · ");
+};
+const lbSrc = (im) => (im.src ? Promise.resolve(im.src) : /^https?:/.test(im.dataset.ph || "") ? Promise.resolve(im.dataset.ph) : im.dataset.ph ? S.imageUrl(im.dataset.ph) : Promise.resolve(null));
+document.addEventListener("click", (ev) => {
+  const im0 = ev.target.closest("img.ph[src]"); if (!im0 || im0.closest(".ph-pk") || im0.closest(".lightbox")) return;
+  const set = im0.closest(".album, .phs"), lb = set && set._lb;
+  const items = () => (set ? $$("figure", set).filter((f) => $("img.ph", f)) : []);
+  let figs = items(), i = Math.max(0, figs.indexOf(im0.closest("figure")));
+  const multi = figs.length > 1 || (lb && lb.total() > 1);
+  const box = document.createElement("div"); box.className = "lightbox";
+  box.innerHTML = `<img alt=""><p class="lb-cap"></p>${multi ? `<p class="lb-n"></p><button type="button" class="lb-prev" aria-label="Photo précédente">‹</button><button type="button" class="lb-next" aria-label="Photo suivante">›</button>` : ""}<button type="button" class="lb-x" aria-label="Fermer">×</button>`;
+  const img = $("img", box), cap = $(".lb-cap", box);
+  const show = async () => {
+    const f = figs[i], im = f ? $("img.ph", f) : im0;
+    cap.innerHTML = lbCap(f || im0.closest("figure"), im); cap.hidden = !cap.innerHTML;
+    if (multi) $(".lb-n", box).textContent = `${i + 1} / ${lb ? lb.total() : figs.length}`;
+    const want = i, u = await lbSrc(im).catch(() => null); if (want === i && u) { img.src = u; img.alt = im.dataset.alt || im.alt || ""; }
+  };
+  const step = (d) => {
+    if (d > 0 && i === figs.length - 1 && lb && lb.more()) figs = items(); // the Album: the next photos, not drawn yet
+    if (i + d < 0 || i + d >= figs.length) return;
+    i += d; show();
+  };
+  const close = () => { box.remove(); document.removeEventListener("keydown", key); };
+  const key = (e) => { if (e.key === "Escape") close(); else if (e.key === "ArrowRight") step(1); else if (e.key === "ArrowLeft") step(-1); };
+  box.addEventListener("click", (e) => {
+    if (e.target.closest(".lb-prev")) step(-1); else if (e.target.closest(".lb-next")) step(1);
+    else if (e.target.closest("a")) close(); else if (e.target === box || e.target.closest(".lb-x")) close();
+  });
+  let x0 = null; box.addEventListener("touchstart", (e) => { x0 = e.touches[0].clientX; }, { passive: true });
+  box.addEventListener("touchend", (e) => { if (x0 == null) return; const dx = e.changedTouches[0].clientX - x0; x0 = null; if (Math.abs(dx) > 50) step(dx < 0 ? 1 : -1); });
+  document.addEventListener("keydown", key); document.body.appendChild(box); show();
 });
 
 // in a list, a row opens that tick (toTick); elsewhere it opens the species page
@@ -329,14 +355,15 @@ function albumPhotos(f, cle) {
   return out;
 }
 function screenAlbum() {
-  const A = Object.assign({ f: "all", cle: LIFERS, q: "", s: "date" }, UI.album || {});
+  const A = Object.assign({ f: "all", cle: LIFERS, q: "", s: "date", det: true }, UI.album || {});
   const lists = M.listes.filter((l) => (M.db.coches[l.cle] || []).length);
   view.innerHTML = `<div class="screen keep-scroll"><h2>Album</h2>
     <div class="tools"><div class="seg" role="group" aria-label="Photos">${[["all", "Toutes"], ["best", "Best of"], ["liste", "D'une liste"]].map(([k, t]) => `<button type="button" data-alf="${k}" aria-pressed="${A.f === k}">${t}</button>`).join("")}</div>
       <select class="field" id="al-l" ${A.f === "liste" ? "" : "hidden"}>${lists.map((l) => `<option value="${l.cle}" ${l.cle === A.cle ? "selected" : ""}>${esc(l.nom)}</option>`).join("")}</select></div>
     <div class="tools"><select class="field" id="al-q"><option value="">Toutes les étiquettes</option>${QUALITES.map((x) => `<option value="${esc(x.v)}" ${x.v === A.q ? "selected" : ""}>${esc(x.court)}</option>`).join("")}<option value="-" ${A.q === "-" ? "selected" : ""}>Sans étiquette</option></select>
-      <div class="seg" role="group" aria-label="Trier">${[["date", "Récentes"], ["old", "Anciennes"], ["nom", "Espèce"]].map(([k, t]) => `<button type="button" data-als="${k}" aria-pressed="${A.s === k}">${t}</button>`).join("")}</div></div>
-    <p class="cap" id="al-n"></p><div class="album" id="al-g"></div><div class="row"><button type="button" class="btn" id="al-more" hidden>Voir plus</button></div></div>`;
+      <div class="seg" role="group" aria-label="Trier">${[["date", "Récentes"], ["old", "Anciennes"], ["nom", "Espèce"]].map(([k, t]) => `<button type="button" data-als="${k}" aria-pressed="${A.s === k}">${t}</button>`).join("")}</div>
+      <button type="button" class="btn" id="al-det" aria-pressed="${A.det}">${A.det ? "Masquer les détails" : "Afficher les détails"}</button></div>
+    <p class="cap" id="al-n"></p><div class="album${A.det ? "" : " nodet"}" id="al-g"></div><div class="row"><button type="button" class="btn" id="al-more" hidden>Voir plus</button></div></div>`;
   let ps = [], shown = 0;
   const card = (p) => `<figure class="al-f" data-when="${esc(p.d ? fmtDay(p.d) + (p.h ? " à " + p.h : "") : "")}" data-file="${esc(p.file || "")}" data-sid="${esc(p.sid)}">${phImg(p.img || p.url, M.name(p.sid))}<figcaption><a href="#/espece/${esc(p.sid)}">${esc(M.name(p.sid))}</a>${qTag(p.q)}<small>${p.d ? esc(fmtShort(p.d)) : "sans date"}${p.label ? " · " + esc(p.label) : ""}</small></figcaption></figure>`;
   const more = () => { const n = Math.min(ps.length, shown + 90); $("#al-g").insertAdjacentHTML("beforeend", ps.slice(shown, n).map(card).join("")); shown = n; $("#al-more").hidden = shown >= ps.length; if (!$("#al-more").hidden) $("#al-more").textContent = `Voir plus (${ps.length - shown})`; };
@@ -352,6 +379,10 @@ function screenAlbum() {
   $("#al-l").addEventListener("change", (e) => { A.cle = e.target.value; redraw(); });
   $("#al-q").addEventListener("change", (e) => { A.q = e.target.value; redraw(); });
   $("#al-more").addEventListener("click", more);
+  // the details under the photos: shown or not (always shown on the photo opened big)
+  $("#al-det").addEventListener("click", (e) => { A.det = !A.det; saveUI({ album: A }); $("#al-g").classList.toggle("nodet", !A.det); e.target.setAttribute("aria-pressed", String(A.det)); e.target.textContent = A.det ? "Masquer les détails" : "Afficher les détails"; });
+  // the photo opened big goes through the whole selection, the photos not drawn yet included
+  $("#al-g")._lb = { total: () => ps.length, more: () => { if (shown >= ps.length) return false; more(); return true; } };
   redraw();
 }
 function screenAllSpecies() {
