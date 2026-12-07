@@ -812,6 +812,8 @@ const photoTag = (sid) => {
   };
 };
 // ---------- one species ----------
+// types d'individus déjà photographiés pour l'espèce (cases cochées à la main sur la fiche) : j = juvénile, f = femelle ou type femelle, m = mâle
+const TYPES_INDIV = [{ v: "j", t: "Juvénile" }, { v: "f", t: "Femelle ou type femelle" }, { v: "m", t: "Mâle" }];
 function screenSpecies(sid, q) {
   const e = M.esp.get(sid); if (!e) return go("#/");
   // previous / next species of the list we came from (arrows, swipe left or right, keyboard arrows)
@@ -834,7 +836,7 @@ function screenSpecies(sid, q) {
     return { lat: ts[0].lat, lon: ts[0].lon, ...style, html: `<div class="pop">${phSlider(photos, e.n)}<div class="pop-ticks">${ts.map((t) => `<a class="chip-s" ${cstyle(t.cle)} href="#/coche/${t.cle}/${t.id}">${esc(L(t.cle).nom)}${M.rankOf(t) ? " n°" + M.rankOf(t) : ""}</a>`).join(" ")}</div><small>${[...new Set(ts.map((t) => t.d ? fmtShort(t.d) : ""))].filter(Boolean).join(", ")}${ts[0].l ? " · " + esc(ts[0].l) : ""}</small></div>` };
   });
   view.innerHTML = `<div class="screen">
-    ${navBar}<header class="phead"><a class="back" href="javascript:history.back()">← Retour</a><h1>${esc(e.n)}</h1><p class="cap">${[e.sc ? `<i>${esc(e.sc)}</i>` : "", e.fa ? esc(e.fa) : ""].filter(Boolean).join(" · ")}${e.lr ? ` · Liste rouge mondiale <span class="lr lr-${esc(String(e.lr).slice(0, 2).toLowerCase())}">${esc(e.lr)}</span>` : ""}</p>${st ? `<p class="cap">Statut en France : ${st}</p>` : ""}<p class="cap">Étiquette best of : ${e.q ? (qualite(e.q) ? qTag(e.q, "best") : esc(e.q)) : M.liferQ(sid) ? `aucune, l'espèce prend celle de la photo lifer ${qTag(M.liferQ(sid))}` : "aucune"}${e.q && !M.bestPhoto(sid) ? ` <small>(du Sheet : pas encore de photo best of dans l'appli)</small>` : ""}</p>${e.compte ? `<p class="tkwarn">⚠ ${esc(e.compte)}</p>` : ""}</header>
+    ${navBar}<header class="phead"><a class="back" href="javascript:history.back()">← Retour</a><h1>${esc(e.n)}</h1><p class="cap">${[e.sc ? `<i>${esc(e.sc)}</i>` : "", e.fa ? esc(e.fa) : ""].filter(Boolean).join(" · ")}${e.lr ? ` · Liste rouge mondiale <span class="lr lr-${esc(String(e.lr).slice(0, 2).toLowerCase())}">${esc(e.lr)}</span>` : ""}</p>${st ? `<p class="cap">Statut en France : ${st}</p>` : ""}<p class="cap">Étiquette best of : ${e.q ? (qualite(e.q) ? qTag(e.q, "best") : esc(e.q)) : M.liferQ(sid) ? `aucune, l'espèce prend celle de la photo lifer ${qTag(M.liferQ(sid))}` : "aucune"}${e.q && !M.bestPhoto(sid) ? ` <small>(du Sheet : pas encore de photo best of dans l'appli)</small>` : ""}</p>${e.compte ? `<p class="tkwarn">⚠ ${esc(e.compte)}</p>` : ""}<div class="qrow" id="sp-types"><span class="cap">Déjà photographié :</span><div class="qpick" role="group" aria-label="Types d'individus photographiés">${TYPES_INDIV.map((x) => `<button type="button" class="qtag${(e.ty || []).includes(x.v) ? " on" : ""}" style="--c:#0A7895" data-ty="${x.v}" aria-pressed="${(e.ty || []).includes(x.v)}">${x.t}</button>`).join("")}</div></div></header>
     ${(() => { const ph = M.allPhotos(sid); return ph.length ? `<section class="sp-photos">${phSlider(ph, e.n, { del: sid, tag: photoTag(sid) })}</section>` : ""; })()}
     ${blocks ? `<ul class="plain">${blocks}</ul>` : `<p class="empty">Pas encore cochée.</p>`}
     ${pts.length ? `<div><div class="minimap" id="mm"></div><p class="maplegend"><span style="--c:#D7263D"></span>lifer photo <span style="--c:#2E9B4F"></span>photo France <span style="--c:#D7263D;--s:#2E9B4F"></span>les deux au même endroit <span style="--c:#0A7895"></span>autres listes</p></div>` : ""}
@@ -861,6 +863,13 @@ function screenSpecies(sid, q) {
     scr.addEventListener("touchend", (ev) => { if (x0 == null) return; const dx = ev.changedTouches[0].clientX - x0, dy = ev.changedTouches[0].clientY - y0; x0 = null; if (Math.abs(dx) > 70 && Math.abs(dy) < 50) move(dx < 0 ? next : prev); }, { passive: true });
     onKey = (ev) => { if (ev.target.closest("input, textarea, select")) return; if (ev.key === "ArrowLeft") move(prev); if (ev.key === "ArrowRight") move(next); };
   }
+  $$("[data-ty]").forEach((b) => b.addEventListener("click", () => {
+    const cur = new Set(M.esp.get(sid).ty || []);
+    if (cur.has(b.dataset.ty)) cur.delete(b.dataset.ty); else cur.add(b.dataset.ty);
+    const ty = TYPES_INDIV.map((x) => x.v).filter((v) => cur.has(v));
+    S.apply({ kind: "set-espece", id: sid, patch: { ty: ty.length ? ty : null } }, `Types photographiés : ${e.n} → ${ty.length ? ty.map((v) => TYPES_INDIV.find((x) => x.v === v).t).join(", ") : "aucun"}`);
+    const y = scrollY; screenSpecies(sid, q); scrollTo(0, y);
+  }));
   $("#names").addEventListener("submit", (ev) => {
     ev.preventDefault();
     const list = (v) => v.split(/\s*[,;]\s*/).map((x) => x.trim()).filter(Boolean);
