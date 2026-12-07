@@ -320,7 +320,7 @@ function wireQuickTags(root) {
     toast(v ? `Étiquette : ${qualite(v).court}.` : "Étiquette retirée.");
   }, true);
 }
-// a tap on Mâle, Juvénile…: one of each group (sexe, âge), Nuptial on its own; again: removed
+// a tap on Mâle, Juvénile…: added to the photo; again: removed
 function keepSliders() {
   const at = $$(".phs", view).map((x) => +x.dataset.i || 0), y = scrollY;
   setTimeout(() => { $$(".phs", view).forEach((x, k) => { const i = at[k] || 0, fs = $$(".phs-f", x); if (!i || i >= fs.length) return; x.dataset.i = i; fs.forEach((f, j) => { f.hidden = j !== i; }); const n = $(".phs-n", x); if (n) n.textContent = `${i + 1} / ${fs.length}`; hydrate(x); }); scrollTo(0, y); }, 0);
@@ -329,8 +329,9 @@ document.addEventListener("click", (ev) => {
   const b = ev.target.closest("[data-iv]"), host = b && b.closest("[data-ind]"); if (!host) return;
   ev.preventDefault(); ev.stopPropagation();
   const sid = host.dataset.ind, k = host.dataset.ik, e = M.esp.get(sid); if (!e) return;
-  const v = b.dataset.iv, g = (INDIV.find((x) => x.v === v) || {}).g, cur = ((e.ind || {})[k] || []).slice();
-  const next = cur.includes(v) ? cur.filter((x) => x !== v) : [...cur.filter((x) => (INDIV.find((y) => y.v === x) || {}).g !== g), v];
+  // each one on its own: a photo can hold several birds (a female with her chicks: Femelle, Adulte, Juvénile)
+  const v = b.dataset.iv, cur = ((e.ind || {})[k] || []).slice();
+  const next = cur.includes(v) ? cur.filter((x) => x !== v) : [...cur, v];
   const ind = { ...(e.ind || {}) }; if (next.length) ind[k] = INDIV.map((x) => x.v).filter((x) => next.includes(x)); else delete ind[k];
   keepSliders();
   S.apply({ kind: "set-espece", id: sid, patch: { ind: Object.keys(ind).length ? ind : null } }, `Individu sur la photo : ${e.n} → ${next.length ? next.map(indivName).join(", ") : "aucun"}`);

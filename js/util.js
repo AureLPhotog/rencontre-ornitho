@@ -26,8 +26,8 @@ export const SOURCES = { trajets: "Vos trajets (Google Maps)", sheet: "Google Sh
 export const srcName = (k) => SOURCES[k] || (k ? k : "source inconnue");
 // photo label (étiquette), one per photo: the photo of a tick (tick.q, shared by the same observation in all its lists)
 // and the best-of photo of a species (espece.q); best first
-// what the bird on a photo is: its sex (none for a species without dimorphism), its age, its nuptial plumage;
-// one of each group at most (sexe, âge), « nuptial » on its own
+// what the birds on a photo are: sex (none for a species without dimorphism), age, nuptial plumage; several at once
+// when a photo holds several birds (a female with her chicks)
 export const INDIV = [
   { v: "m", t: "Mâle", g: "sexe" }, { v: "f", t: "Femelle", long: "Femelle ou type femelle", g: "sexe" },
   { v: "juv", t: "Juvénile", g: "age" }, { v: "imm", t: "Immature", g: "age" }, { v: "ad", t: "Adulte", g: "age" },
