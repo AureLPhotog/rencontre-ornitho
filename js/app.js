@@ -428,10 +428,12 @@ function bilanOf(y) {
   const totals = M.years.filter((x) => x <= y).map((x) => ({ x, n: M.yearList(x, "fr").length }));
   const rank = totals.slice().sort((a, b) => b.n - a.n).findIndex((r) => r.x === y) + 1;
   // highlights
+  // the year list (France and abroad) month by month, and the photo lifers of each month
   const months = Array(12).fill(0); ylw.forEach((t) => { if (t.d) months[+t.d.slice(5, 7) - 1]++; });
+  const monthsLif = Array(12).fill(0); lif.forEach((t) => { if (t.d) monthsLif[+t.d.slice(5, 7) - 1]++; });
   const byDay = new Map(); ylw.forEach((t) => { if (t.d) byDay.set(t.d, [...(byDay.get(t.d) || []), t]); });
   const bestDay = [...byDay].sort((a, b) => b[1].length - a[1].length || cmp(a[0], b[0]))[0] || null;
-  const days = new Set(M.ticks.filter((t) => t.d && t.d.slice(0, 4) === yy).map((t) => t.d)).size;
+  const days = new Set(ylw.filter((t) => t.d).map((t) => t.d)).size; // days that brought a new species to the year list
   const dated = ylw.filter((t) => t.d).sort((a, b) => cmp(a.d, b.d) || a.rank - b.rank);
   const countries = [...new Set(ylw.map((t) => (isFrance(t.p) ? "France" : t.p)).filter(Boolean))];
   // new this year (lifer or first photo in France) and only occasional in France
@@ -439,18 +441,18 @@ function bilanOf(y) {
   const rares = [...new Set([...lif, ...(main.find((x) => x.cle === PHOTO_FR) || { neu: [] }).neu].map((t) => t.e))].filter(occ);
   const photosY = M.db.especes.filter((e) => M.bySp.has(e.id)).flatMap((e) => M.allPhotos(e.id).filter((p) => p.d && p.d.slice(0, 4) === yy));
   const master = photosY.filter((p) => p.q === (QUALITES[0] || {}).v).length;
-  return { y, main, others, lif, pics, yl: ylf.length, ylw: ylw.length, prevF, prevW, rank, nYears: totals.length, months, bestDay, days, first: dated[0] || null, last: dated[dated.length - 1] || null, countries, rares, photos: photosY.length, master };
+  return { y, main, others, lif, pics, yl: ylf.length, ylw: ylw.length, prevF, prevW, rank, nYears: totals.length, months, monthsLif, bestDay, days, first: dated[0] || null, last: dated[dated.length - 1] || null, countries, rares, photos: photosY.length, master };
 }
 const bilanFacts = (B) => {
   const f = [];
   if (B.bestDay) { const [d, ts] = B.bestDay; const l = ts.find((t) => t.l); f.push(["Meilleure journée", `${fmtDay(d)}${l ? ", " + l.l : ""} : ${ts.length} ${plural(ts.length, "espèce")} pour la year list`]); }
   if (B.first) f.push(["Première espèce de l'année", `${M.name(B.first.e)}, le ${fmtShort(B.first.d)}`]);
   if (B.last && B.last !== B.first) f.push(["Dernière nouvelle espèce", `${M.name(B.last.e)}, le ${fmtShort(B.last.d)}`]);
-  if (B.days) f.push(["Jours avec une nouvelle coche", String(B.days)]);
+  if (B.days) f.push(["Jours avec une nouvelle espèce pour la year list", String(B.days)]);
   if (B.countries.length) f.push([B.countries.length > 1 ? `${B.countries.length} pays` : "Pays", B.countries.join(", ")]);
   if (B.rares.length) f.push([`${B.rares.length} ${B.rares.length > 1 ? "espèces occasionnelles" : "espèce occasionnelle"} en France`, B.rares.map((s) => M.name(s)).join(", ")]);
   if (B.photos) f.push(["Photos de l'année dans l'appli", `${B.photos}${B.master ? ` dont ${B.master} Masterclass` : ""}`]);
-  const mi = B.months.indexOf(Math.max(...B.months)); if (B.months[mi]) f.push(["Mois le plus riche", `${["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"][mi]} : ${B.months[mi]} nouvelles espèces`]);
+  const mi = B.months.indexOf(Math.max(...B.months)); if (B.months[mi]) f.push(["Mois le plus riche", `${["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"][mi]} : ${B.months[mi]} espèces ajoutées à la year list`]);
   return f;
 };
 function screenBilan(y) {
@@ -502,26 +504,30 @@ async function bilanImages(B) {
     t("MON ANNÉE ORNITHO", 72, 112, `500 28px ${MONO}`, "#93A79E"); t(String(B.y), 72, 238, `800 150px ${D}`, "#E3ECE7");
     const big = [[LIFERS, "lifers photo", "#E98A55"], [PHOTO_FR, "nouvelles photo France", "#5CC2DD"], [VU, "nouvelles sans photo", "#E8C547"]]
       .map(([k, l, col]) => { const x = B.main.find((m) => m.cle === k); return x ? { ...x, l, col } : null; }).filter(Boolean);
-    let y = 310;
-    big.forEach((x) => { t("+" + x.n, 72, y + 92, `800 104px ${D}`, x.col); g.font = `800 104px ${D}`; const w = g.measureText("+" + x.n).width;
-      t(x.l, 72 + w + 28, y + 52, `600 34px ${SANS}`, "#E3ECE7"); t(`${x.total} au total`, 72 + w + 28, y + 94, `400 30px ${SANS}`, "#93A79E"); y += 128; });
+    let y = 296;
+    big.forEach((x) => { t("+" + x.n, 72, y + 90, `800 100px ${D}`, x.col); g.font = `800 100px ${D}`; const w = g.measureText("+" + x.n).width;
+      t(x.l, 72 + w + 28, y + 50, `600 34px ${SANS}`, "#E3ECE7"); t(`${x.total} au total`, 72 + w + 28, y + 90, `400 30px ${SANS}`, "#93A79E"); y += 118; });
     // the year lists, side by side
     y += 14; const bw = (W - 144 - 20) / 2;
     [[`YEAR LIST FRANCE`, B.yl, B.prevF], [`YEAR LIST MONDE`, B.ylw, B.prevW]].forEach(([l, n, p], i) => {
-      const x = 72 + i * (bw + 20); g.fillStyle = "rgba(255,255,255,.07)"; g.beginPath(); g.roundRect(x, y, bw, 170, 18); g.fill();
+      const x = 72 + i * (bw + 20); g.fillStyle = "rgba(255,255,255,.07)"; g.beginPath(); g.roundRect(x, y, bw, 150, 18); g.fill();
       t(l, x + 26, y + 46, `500 24px ${MONO}`, "#93A79E"); t(String(n), x + 26, y + 124, `800 76px ${D}`, "#E3ECE7");
       if (p != null) { g.font = `800 76px ${D}`; const w = g.measureText(String(n)).width; t(`${n >= p ? "+" : "−"}${Math.abs(n - p)} vs ${B.y - 1}`, x + 26 + w + 16, y + 118, `600 26px ${SANS}`, n >= p ? "#7BD39C" : "#FF8A80"); }
-      if (i === 0 && B.rank === 1 && B.nYears > 1) t("ta meilleure année", x + 26, y + 156, `400 22px ${SANS}`, "#93A79E");
+      if (i === 0 && B.rank === 1 && B.nYears > 1) t("ta meilleure année", x + 26, y + 140, `400 20px ${SANS}`, "#93A79E");
     });
-    y += 210;
+    y += 200;
     // the new species of the year list, month by month
-    t("NOUVELLES ESPÈCES PAR MOIS", 72, y, `500 24px ${MONO}`, "#93A79E");
-    const mx = Math.max(1, ...B.months), bh = 160, bx = (W - 144) / 12, base = y + 64 + bh;
-    B.months.forEach((n, i) => { const h = Math.round((n / mx) * bh), x = 72 + i * bx + 6;
-      g.fillStyle = n === mx ? "#E98A55" : "#5CC2DD"; g.beginPath(); g.roundRect(x, base - Math.max(h, 3), bx - 12, Math.max(h, 3), 6); g.fill();
-      if (n) t(String(n), x + (bx - 12) / 2, base - h - 10, `600 22px ${SANS}`, "#E3ECE7", "center");
-      t("JFMAMJJASOND"[i], x + (bx - 12) / 2, base + 32, `500 22px ${MONO}`, "#93A79E", "center"); });
-    y = base + 70;
+    // the year list month by month (France and abroad); under each bar, in orange, the photo lifers of the month
+    t("YEAR LIST PAR MOIS", 72, y, `500 24px ${MONO}`, "#93A79E");
+    g.font = `500 22px ${MONO}`; const lg = "lifers photo du mois", lw = g.measureText(lg).width;
+    g.fillStyle = "#E98A55"; g.beginPath(); g.arc(W - 72 - lw - 22, y - 8, 11, 0, Math.PI * 2); g.fill(); t(lg, W - 72, y, `500 22px ${MONO}`, "#E3ECE7", "right");
+    const mx = Math.max(1, ...B.months), bh = 140, bx = (W - 144) / 12, base = y + 50 + bh;
+    B.months.forEach((n, i) => { const h = Math.round((n / mx) * bh), x = 72 + i * bx + 6, cx = x + (bx - 12) / 2, nl = B.monthsLif[i];
+      g.fillStyle = "#5CC2DD"; g.beginPath(); g.roundRect(x, base - Math.max(h, 3), bx - 12, Math.max(h, 3), 6); g.fill();
+      if (n) t(String(n), cx, base - h - 10, `${n === mx ? 800 : 600} 22px ${SANS}`, "#E3ECE7", "center");
+      if (nl) { g.fillStyle = "#E98A55"; g.beginPath(); g.arc(cx, base + 30, 17, 0, Math.PI * 2); g.fill(); t(String(nl), cx, base + 38, `800 22px ${SANS}`, "#0E1A17", "center"); }
+      t("JFMAMJJASOND"[i], cx, base + 84, `500 22px ${MONO}`, "#93A79E", "center"); });
+    y = base + 110;
     const more = B.others.filter((x) => x.n).sort((a, b) => b.n - a.n).slice(0, 8);
     if (more.length && y < H - 130) { g.font = `500 24px ${MONO}`; let x = 72, yy = y + 26; more.forEach((m) => { const s = `${m.nom.toUpperCase()} +${m.n}`, w = g.measureText(s).width + 28; if (x + w > W - 72) { x = 72; yy += 56; } if (yy > H - 120) return; g.fillStyle = "rgba(255,255,255,.08)"; g.beginPath(); g.roundRect(x, yy - 30, w, 44, 10); g.fill(); g.fillStyle = "#C9D8D1"; g.textAlign = "left"; g.fillText(s, x + 14, yy); x += w + 12; }); }
     foot(g, 1); out.push(c); }
