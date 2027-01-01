@@ -532,7 +532,7 @@ async function bilanImages(B) {
   { const [c, g] = canvas(), t = T(g);
     t("MON ANNÉE ORNITHO", 72, 112, `500 28px ${MONO}`, "#93A79E"); t(String(B.y), 72, 238, `800 150px ${D}`, "#E3ECE7");
     // top right: the totals at the end of the year
-    [["LIFERS · PHOTO + SANS PHOTO", B.tot.all], ["LIFERS PHOTO", B.tot.lp], ["FRANCE · PHOTO + SANS PHOTO", B.tot.fr], ["PHOTO FRANCE", B.tot.pf]].forEach(([l, n], i) => {
+    [["LIFER", B.tot.all], ["LIFER PHOTOGRAPHIÉS", B.tot.lp], ["FRANCE", B.tot.fr], ["FRANCE PHOTOGRAPHIÉS", B.tot.pf]].forEach(([l, n], i) => {
       const yy = 86 + i * 80; t(l, W - 72, yy, `500 19px ${MONO}`, "#93A79E", "right"); t(String(n), W - 72, yy + 46, `800 44px ${D}`, "#E3ECE7", "right"); });
     const big = [[LIFERS, "lifers photo", "#E98A55"], [PHOTO_FR, "nouvelles photo France", "#5CC2DD"], [VU, "nouvelles sans photo", "#E8C547"]]
       .map(([k, l, col]) => { const x = B.main.find((m) => m.cle === k); return x ? { ...x, l, col } : null; }).filter(Boolean);
