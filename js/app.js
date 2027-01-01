@@ -449,15 +449,15 @@ function bilanOf(y) {
   const others2 = M.years.filter((x) => x !== y && x < new Date().getFullYear()).map((x) => ({ x, n: M.yearList(x, "fr").length }));
   const best = others2.sort((a, b) => b.n - a.n)[0] || null;
   const curves = { cur: cum(y), prev: M.years.includes(y - 1) ? cum(y - 1) : null, best: best && best.x !== y - 1 ? { y: best.x, c: cum(best.x) } : null };
-  // order by order (eBird taxonomy, kept on each species): the year list France against all your species seen in France
-  const frAll = new Set(); (M.db.coches[PHOTO_FR] || []).forEach((t) => frAll.add(t.e)); (M.db.coches[VU] || []).forEach((t) => { if (isFrance(t.p)) frAll.add(t.e); });
-  const ylSet = new Set(ylf.map((t) => t.e)); ylSet.forEach((e) => frAll.add(e));
+  // order by order (eBird taxonomy, kept on each species): the year list France against all your species already photographed in France
+  const frAll = new Set((M.db.coches[PHOTO_FR] || []).map((t) => t.e)), ylSet = new Set(ylf.map((t) => t.e));
+  const ylNoPic = [...ylSet].filter((e) => !frAll.has(e)).length; // seen this year but never photographed in France: not in the count
   const ords = new Map(); let noOrd = 0;
   frAll.forEach((sid) => { const o = (M.esp.get(sid) || {}).or; if (!o) { noOrd++; return; } const r = ords.get(o) || { o, n: 0, L: 0 }; r.L++; if (ylSet.has(sid)) r.n++; ords.set(o, r); });
   const orders = [...ords.values()].sort((a, b) => b.n - a.n || b.L - a.L || (ORD[a.o] || {}).i - (ORD[b.o] || {}).i);
   const photosY = M.db.especes.filter((e) => M.bySp.has(e.id)).flatMap((e) => M.allPhotos(e.id).filter((p) => p.d && p.d.slice(0, 4) === yy));
   const master = photosY.filter((p) => p.q === (QUALITES[0] || {}).v).length;
-  return { y, main, others, lif, pics, yl: ylf.length, ylw: ylw.length, prevF, prevW, rank, nYears: totals.length, months, monthsLif, bestDay, days, first: dated[0] || null, last: dated[dated.length - 1] || null, countries, tot, curves, best, byDay: [...byDay].map(([d, ts]) => [d, ts.length]), orders, noOrd, photos: photosY.length, master };
+  return { y, main, others, lif, pics, yl: ylf.length, ylw: ylw.length, prevF, prevW, rank, nYears: totals.length, months, monthsLif, bestDay, days, first: dated[0] || null, last: dated[dated.length - 1] || null, countries, tot, ylNoPic, curves, best, byDay: [...byDay].map(([d, ts]) => [d, ts.length]), orders, noOrd, photos: photosY.length, master };
 }
 const bilanFacts = (B) => {
   const f = [];
@@ -656,7 +656,7 @@ async function bilanImages(B) {
     t(`MON ANNÉE ORNITHO ${B.y}`, 72, 112, `500 28px ${MONO}`, "#93A79E"); t("Ordre par ordre", 72, 190, `800 58px ${D}`, "#E3ECE7");
     g.fillStyle = "#5CC2DD"; g.beginPath(); g.roundRect(72, 226, 30, 14, 4); g.fill(); t(`vues en France en ${B.y}`, 112, 240, `500 22px ${SANS}`, "#C9D8D1");
     g.font = `500 22px ${SANS}`; const lx2 = 112 + g.measureText(`vues en France en ${B.y}`).width + 36;
-    g.fillStyle = "rgba(255,255,255,.14)"; g.beginPath(); g.roundRect(lx2, 226, 30, 14, 4); g.fill(); t("toutes tes espèces en France", lx2 + 40, 240, `500 22px ${SANS}`, "#C9D8D1");
+    g.fillStyle = "rgba(255,255,255,.14)"; g.beginPath(); g.roundRect(lx2, 226, 30, 14, 4); g.fill(); t("déjà photographiées en France", lx2 + 40, 240, `500 22px ${SANS}`, "#C9D8D1");
     const rows = B.orders, top0 = 290, avail = H - 120 - top0, rh = Math.min(48, Math.floor(avail / rows.length)), k = Math.min(1, rh / 40);
     const f1 = `600 ${Math.round(24 * k)}px ${SANS}`, f2 = `400 ${Math.round(19 * k)}px ${SANS}`, f3 = `700 ${Math.round(22 * k)}px ${SANS}`, lw = 470, bx = X0 + lw, bw = X1 - bx - 110, bh = Math.max(8, Math.round(rh * 0.42));
     const cut = (s, font, w) => { g.font = font; if (g.measureText(s).width <= w) return s; while (s.length > 3 && g.measureText(s + "…").width > w) s = s.slice(0, -1); return s.replace(/[ ,]+$/, "") + "…"; };
@@ -667,6 +667,7 @@ async function bilanImages(B) {
       g.fillStyle = "rgba(255,255,255,.10)"; g.beginPath(); g.roundRect(bx, by, bw, bh, bh / 2); g.fill();
       if (r.n) { g.fillStyle = "#5CC2DD"; g.beginPath(); g.roundRect(bx, by, Math.max(bh, (bw * r.n) / r.L), bh, bh / 2); g.fill(); }
       t(`${r.n} / ${r.L}`, X1, base, f3, dim ? "#93A79E" : "#E3ECE7", "right"); });
+    if (B.ylNoPic) t(`+ ${B.ylNoPic} ${plural(B.ylNoPic, "espèce")} de la year list jamais photographiée${B.ylNoPic > 1 ? "s" : ""} en France`, X0, top0 + rows.length * rh + 30, `400 20px ${SANS}`, "#93A79E");
     foot(g, 4); out.push(c); }
   return Promise.all(out.map((c) => new Promise((ok, ko) => { try { c.toBlob((b) => (b ? ok(b) : ko(new Error("image vide"))), "image/png"); } catch (e) { ko(new Error("une photo bloque l'image (Flickr ?)")); } })));
 }
