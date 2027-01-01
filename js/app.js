@@ -436,21 +436,21 @@ function bilanOf(y) {
   const days = new Set(ylw.filter((t) => t.d).map((t) => t.d)).size; // days that brought a new species to the year list
   const dated = ylw.filter((t) => t.d).sort((a, b) => cmp(a.d, b.d) || a.rank - b.rank);
   const countries = [...new Set(ylw.map((t) => (isFrance(t.p) ? "France" : t.p)).filter(Boolean))];
-  // new this year (lifer or first photo in France) and only occasional in France
-  const occ = (sid) => { const st = (M.esp.get(sid) || {}).st || []; return st[3] && !st[0] && !st[1] && !st[2]; };
-  const rares = [...new Set([...lif, ...(main.find((x) => x.cle === PHOTO_FR) || { neu: [] }).neu].map((t) => t.e))].filter(occ);
+  // the places that brought the most species to the year list
+  const byPlace = new Map(); ylw.forEach((t) => { if (t.l) byPlace.set(t.l, (byPlace.get(t.l) || 0) + 1); });
+  const places = [...byPlace].sort((a, b) => b[1] - a[1] || byFr(a[0], b[0])).slice(0, 3);
   const photosY = M.db.especes.filter((e) => M.bySp.has(e.id)).flatMap((e) => M.allPhotos(e.id).filter((p) => p.d && p.d.slice(0, 4) === yy));
   const master = photosY.filter((p) => p.q === (QUALITES[0] || {}).v).length;
-  return { y, main, others, lif, pics, yl: ylf.length, ylw: ylw.length, prevF, prevW, rank, nYears: totals.length, months, monthsLif, bestDay, days, first: dated[0] || null, last: dated[dated.length - 1] || null, countries, rares, photos: photosY.length, master };
+  return { y, main, others, lif, pics, yl: ylf.length, ylw: ylw.length, prevF, prevW, rank, nYears: totals.length, months, monthsLif, bestDay, days, first: dated[0] || null, last: dated[dated.length - 1] || null, countries, places, photos: photosY.length, master };
 }
 const bilanFacts = (B) => {
   const f = [];
-  if (B.bestDay) { const [d, ts] = B.bestDay; const l = ts.find((t) => t.l); f.push(["Meilleure journée", `${fmtDay(d)}${l ? ", " + l.l : ""} : ${ts.length} ${plural(ts.length, "espèce")} pour la year list`]); }
+  if (B.bestDay) { const [d, ts] = B.bestDay; const l = ts.find((t) => t.l); f.push(["Meilleure journée", `${fmtDay(d)}${l ? ", " + l.l.replace(/--/g, " – ") : ""} : ${ts.length} ${plural(ts.length, "espèce")} pour la year list`]); }
   if (B.first) f.push(["Première espèce de l'année", `${M.name(B.first.e)}, le ${fmtShort(B.first.d)}`]);
   if (B.last && B.last !== B.first) f.push(["Dernière nouvelle espèce", `${M.name(B.last.e)}, le ${fmtShort(B.last.d)}`]);
   if (B.days) f.push(["Jours avec une nouvelle espèce pour la year list", String(B.days)]);
   if (B.countries.length) f.push([B.countries.length > 1 ? `${B.countries.length} pays` : "Pays", B.countries.join(", ")]);
-  if (B.rares.length) f.push([`${B.rares.length} ${B.rares.length > 1 ? "espèces occasionnelles" : "espèce occasionnelle"} en France`, B.rares.map((s) => M.name(s)).join(", ")]);
+  if (B.places.length) f.push([B.places.length > 1 ? `Top ${B.places.length} des lieux` : "Meilleur lieu", B.places.map(([l, n], i) => `${i + 1}. ${l.replace(/--/g, " – ")} (${n})`).join(" · ")]);
   if (B.photos) f.push(["Photos de l'année dans l'appli", `${B.photos}${B.master ? ` dont ${B.master} Masterclass` : ""}`]);
   const mi = B.months.indexOf(Math.max(...B.months)); if (B.months[mi]) f.push(["Mois le plus riche", `${["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"][mi]} : ${B.months[mi]} espèces ajoutées à la year list`]);
   return f;
@@ -551,7 +551,7 @@ async function bilanImages(B) {
     const left = B.lif.filter((t) => !pics.slice(0, k).some((x) => x.t === t)).map((t) => M.name(t.e));
     if (left.length) { g.font = `400 24px ${SANS}`; const ls = wrap(g, `Et aussi : ${left.join(", ")}`, W - 144).slice(0, 2); ls.forEach((l) => { t(l, 72, y, `400 24px ${SANS}`, "#C9D8D1"); y += 34; }); y += 10; }
     // the highlights, as many as fit
-    const order = [/^Meilleure/, /occasionnelle/, /^Jours/, /pays|^Pays/, /^Mois/, /^Première/, /^Photos/, /^Dernière/];
+    const order = [/^Meilleure/, /^Top|^Meilleur lieu/, /^Jours/, /pays|^Pays/, /^Mois/, /^Première/, /^Photos/, /^Dernière/];
     const facts = bilanFacts(B).sort((a2, b2) => order.findIndex((r) => r.test(a2[0])) - order.findIndex((r) => r.test(b2[0])));
     for (const [k2, v] of facts) {
       g.font = `400 28px ${SANS}`; const ls = wrap(g, v, W - 144); const need = 34 + ls.length * 36 + 18;
