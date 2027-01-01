@@ -412,6 +412,8 @@ function screenAlbum() {
 }
 // ---------- the year's summary: the new ticks of each list (not the year lists), the year lists, the highlights,
 // and two pictures to share (the numbers; the lifers and the highlights) ----------
+// the French name of the families (Latin in your base); the others stay in Latin
+const FAM_FR = { Anatidae: "Canards, oies, cygnes", Scolopacidae: "Bécasseaux, chevaliers", Laridae: "Goélands, mouettes, sternes", Accipitridae: "Aigles, buses, busards", Muscicapidae: "Gobemouches, rougequeues", Fringillidae: "Pinsons, chardonnerets", Emberizidae: "Bruants", Turdidae: "Grives, merles", Motacillidae: "Bergeronnettes, pipits", Sylviidae: "Fauvettes", Charadriidae: "Pluviers, gravelots", Phylloscopidae: "Pouillots", Procellariidae: "Puffins, pétrels", Ardeidae: "Hérons, aigrettes", Picidae: "Pics", Corvidae: "Corvidés", Paridae: "Mésanges", Alaudidae: "Alouettes", Hirundinidae: "Hirondelles", Columbidae: "Pigeons, tourterelles", Strigidae: "Chouettes, hiboux", Falconidae: "Faucons", Rallidae: "Râles, foulques", Podicipedidae: "Grèbes", Gaviidae: "Plongeons", Acrocephalidae: "Rousserolles, phragmites", Locustellidae: "Locustelles", Alcidae: "Pingouins, macareux", Sulidae: "Fous", Phalacrocoracidae: "Cormorans", Passeridae: "Moineaux", Sturnidae: "Étourneaux", Laniidae: "Pies-grièches", Regulidae: "Roitelets", Sittidae: "Sittelles", Certhiidae: "Grimpereaux", Threskiornithidae: "Ibis, spatules", Recurvirostridae: "Échasses, avocettes", Haematopodidae: "Huîtriers", Phasianidae: "Perdrix, faisans", Cuculidae: "Coucous", Apodidae: "Martinets", Alcedinidae: "Martins-pêcheurs", Upupidae: "Huppes", Meropidae: "Guêpiers", Ciconiidae: "Cigognes", Gruidae: "Grues", Otididae: "Outardes", Burhinidae: "Œdicnèmes", Stercorariidae: "Labbes", Hydrobatidae: "Océanites", Oceanitidae: "Océanites", Troglodytidae: "Troglodytes", Prunellidae: "Accenteurs", Cisticolidae: "Cisticoles", Aegithalidae: "Mésanges à longue queue", Panuridae: "Panure", Remizidae: "Rémiz", Oriolidae: "Loriots", Bombycillidae: "Jaseurs", Cinclidae: "Cincles", Tichodromidae: "Tichodrome", Caprimulgidae: "Engoulevents", Tytonidae: "Effraies", Tetraonidae: "Tétras, gélinottes", Pteroclidae: "Gangas", Glareolidae: "Glaréoles, courvites", Phoenicopteridae: "Flamants", Calcariidae: "Plectrophanes", Scotocercidae: "Bouscarles", Cettiidae: "Bouscarles", Pandionidae: "Balbuzards" };
 function bilanOf(y) {
   const end = `${y}-12-31`, yy = String(y), MAIN = [LIFERS, PHOTO_FR, VU];
   const stat = (cle) => { const ts = M.db.coches[cle] || []; const neu = ts.filter((t) => t.d && t.d.slice(0, 4) === yy); return { cle, nom: L(cle).nom, neu, n: neu.length, total: ts.filter((t) => !t.d || t.d <= end).length }; };
@@ -442,9 +444,19 @@ function bilanOf(y) {
   // new this year among them: species whose first tick (photographed or not) is of this year
   const newOf = (cles, fr) => { const first = new Map(); cles.forEach((cle) => (M.db.coches[cle] || []).forEach((t) => { if (fr && cle === VU && !isFrance(t.p)) return; const d = t.d || "0000"; if (!first.has(t.e) || d < first.get(t.e)) first.set(t.e, d); })); return [...first.values()].filter((d) => d.slice(0, 4) === yy).length; };
   tot.nAll = newOf([LIFERS, VU]); tot.nFr = newOf([PHOTO_FR, VU], true);
+  // the year list France day by day (this year, the year before, the best other year), for the curve
+  const cum = (yr) => { const c = Array(366).fill(0); M.yearList(yr, "fr").forEach((t) => { if (t.d) c[Math.min(365, doy(t.d))]++; }); for (let i = 1; i < 366; i++) c[i] += c[i - 1]; return c; };
+  const others2 = M.years.filter((x) => x !== y && x < new Date().getFullYear()).map((x) => ({ x, n: M.yearList(x, "fr").length }));
+  const best = others2.sort((a, b) => b.n - a.n)[0] || null;
+  const curves = { cur: cum(y), prev: M.years.includes(y - 1) ? cum(y - 1) : null, best: best && best.x !== y - 1 ? { y: best.x, c: cum(best.x) } : null };
+  // the families of the year list (the family of a species without one: that of its genus in your base)
+  const genusFa = {}; M.db.especes.forEach((e) => { if (e.fa && e.sc) genusFa[e.sc.split(" ")[0]] = e.fa; });
+  const famOf = (sid) => { const e = M.esp.get(sid) || {}; return e.fa || (e.sc && genusFa[e.sc.split(" ")[0]]) || null; };
+  const fams = new Map(); let noFam = 0; ylw.forEach((t) => { const f = famOf(t.e); if (f) fams.set(f, (fams.get(f) || 0) + 1); else noFam++; });
+  const families = [...fams].sort((a, b) => b[1] - a[1]);
   const photosY = M.db.especes.filter((e) => M.bySp.has(e.id)).flatMap((e) => M.allPhotos(e.id).filter((p) => p.d && p.d.slice(0, 4) === yy));
   const master = photosY.filter((p) => p.q === (QUALITES[0] || {}).v).length;
-  return { y, main, others, lif, pics, yl: ylf.length, ylw: ylw.length, prevF, prevW, rank, nYears: totals.length, months, monthsLif, bestDay, days, first: dated[0] || null, last: dated[dated.length - 1] || null, countries, tot, photos: photosY.length, master };
+  return { y, main, others, lif, pics, yl: ylf.length, ylw: ylw.length, prevF, prevW, rank, nYears: totals.length, months, monthsLif, bestDay, days, first: dated[0] || null, last: dated[dated.length - 1] || null, countries, tot, curves, best, byDay: [...byDay].map(([d, ts]) => [d, ts.length]), families, noFam, photos: photosY.length, master };
 }
 const bilanFacts = (B) => {
   const f = [];
@@ -529,7 +541,7 @@ async function bilanImages(B) {
     g.fillStyle = "rgba(92,194,221,.10)"; g.beginPath(); g.arc(W - 80, 120, 260, 0, Math.PI * 2); g.fill(); return [c, g]; };
   const T = (g) => (s, x, y, font, color, align = "left") => { g.font = font; g.fillStyle = color; g.textAlign = align; g.fillText(s, x, y); };
   const wrap = (g, s, maxW) => { const out = []; let line = ""; for (const w of s.split(" ")) { const t = line ? line + " " + w : w; if (g.measureText(t).width > maxW && line) { out.push(line); line = w; } else line = t; } if (line) out.push(line); return out; };
-  const foot = (g, n) => { T(g)("Rencontre Ornitho", 72, H - 52, `600 30px ${D}`, "#E3ECE7"); T(g)(`${n} / 2`, W - 72, H - 52, `500 26px ${MONO}`, "#93A79E", "right"); };
+  const foot = (g, n) => { T(g)("Rencontre Ornitho", 72, H - 52, `600 30px ${D}`, "#E3ECE7"); T(g)(`${n} / 3`, W - 72, H - 52, `500 26px ${MONO}`, "#93A79E", "right"); };
   const out = [];
   // ---- 1. the numbers
   { const [c, g] = canvas(), t = T(g);
@@ -608,6 +620,38 @@ async function bilanImages(B) {
       ls.forEach((l) => { t(l, 72, y + 26, `400 28px ${SANS}`, "#E3ECE7"); y += 36; }); y += 18;
     }
     foot(g, 2); out.push(c); }
+  // ---- 3. the year: the year list curve, the calendar, the families
+  { const [c, g] = canvas(), t = T(g);
+    t(`MON ANNÉE ORNITHO ${B.y}`, 72, 112, `500 28px ${MONO}`, "#93A79E"); t("Year list au fil de l'année", 72, 190, `800 58px ${D}`, "#E3ECE7");
+    // the curve: this year, the year before, the best other year (France)
+    const X0 = 72, X1 = W - 72, Y0 = 250, Y1 = 590, cur = B.curves.cur, lastDay = B.y === new Date().getFullYear() ? doy(todayIso()) : 365;
+    const mxv = Math.max(cur[365], B.curves.prev ? B.curves.prev[365] : 0, B.curves.best ? B.curves.best.c[365] : 0, 1);
+    const px = (i) => X0 + (i / 365) * (X1 - X0), py = (v) => Y1 - (v / mxv) * (Y1 - Y0);
+    g.strokeStyle = "rgba(255,255,255,.08)"; g.lineWidth = 1; for (let m = 0; m <= 12; m++) { const x = px(doy(`${B.y}-${String(Math.min(m + 1, 12)).padStart(2, "0")}-01`) * (m < 12 ? 1 : 0) + (m === 12 ? 365 : 0)); g.beginPath(); g.moveTo(x, Y0); g.lineTo(x, Y1); g.stroke(); }
+    for (let m = 0; m < 12; m++) t("JFMAMJJASOND"[m], px(doy(`${B.y}-${String(m + 1).padStart(2, "0")}-15`)), Y1 + 34, `500 20px ${MONO}`, "#93A79E", "center");
+    const line = (arr, col, w, upto = 365, dash) => { g.strokeStyle = col; g.lineWidth = w; g.setLineDash(dash || []); g.beginPath(); for (let i = 0; i <= upto; i++) { const x = px(i), v = py(arr[i]); i ? g.lineTo(x, v) : g.moveTo(x, v); } g.stroke(); g.setLineDash([]); };
+    const lg = [];
+    if (B.curves.best) { line(B.curves.best.c, "rgba(232,197,71,.75)", 3, 365, [10, 8]); lg.push([`${B.curves.best.y} (meilleure)`, "#E8C547", B.best.n]); }
+    if (B.curves.prev) { line(B.curves.prev, "rgba(201,216,209,.6)", 3); lg.push([String(B.y - 1), "#C9D8D1", B.prevF ?? B.curves.prev[365]]); }
+    line(cur, "#5CC2DD", 6, lastDay); lg.unshift([String(B.y), "#5CC2DD", B.yl]);
+    g.fillStyle = "#5CC2DD"; g.beginPath(); g.arc(px(lastDay), py(cur[lastDay]), 9, 0, Math.PI * 2); g.fill();
+    let lx = X0; lg.forEach(([l, col, n]) => { g.fillStyle = col; g.fillRect(lx, 222, 26, 6); t(`${l} · ${n}`, lx + 36, 232, `600 22px ${SANS}`, "#E3ECE7"); g.font = `600 22px ${SANS}`; lx += 36 + g.measureText(`${l} · ${n}`).width + 30; });
+    // the calendar: one square a day, the darker the more new species for the year list
+    let y = 690; t("LES JOURS QUI ONT FAIT LA YEAR LIST", 72, y, `500 22px ${MONO}`, "#93A79E");
+    const byD = new Map(B.byDay), jan1 = new Date(Date.UTC(B.y, 0, 1)), off = (jan1.getUTCDay() + 6) % 7, cs = 14, cg = 3, gx = 72 + Math.floor((W - 144 - 54 * 17) / 2), gy = y + 24;
+    const mxd = Math.max(1, ...B.byDay.map((x) => x[1]));
+    for (let i = 0; i < 365 + (B.y % 4 === 0 ? 1 : 0); i++) { const d = new Date(jan1.getTime() + i * 864e5), iso = d.toISOString().slice(0, 10), k = i + off, col = Math.floor(k / 7), row = k % 7, n = byD.get(iso) || 0;
+      g.fillStyle = n ? `rgba(233,138,85,${0.45 + 0.55 * Math.min(1, n / Math.max(8, mxd * 0.6))})` : "rgba(255,255,255,.07)"; g.beginPath(); g.roundRect(gx + col * (cs + cg), gy + row * (cs + cg), cs, cs, 3); g.fill(); }
+    y = gy + 7 * (cs + cg) + 34; t(`${B.days} jours · le plus beau : ${B.bestDay ? fmtShort(B.bestDay[0]) + " (" + B.bestDay[1].length + " espèces)" : "—"}`, 72, y, `400 22px ${SANS}`, "#C9D8D1");
+    // the families
+    y += 66; t("LES FAMILLES DE LA YEAR LIST", 72, y, `500 22px ${MONO}`, "#93A79E"); y += 20;
+    const top = B.families.slice(0, 6), mf = Math.max(1, ...top.map((x) => x[1])), lw = 420;
+    top.forEach(([f, n]) => { const bw2 = ((X1 - X0 - lw - 60) * n) / mf;
+      g.font = `600 24px ${SANS}`; let nm = FAM_FR[f] || f; while (g.measureText(nm).width > lw - 10 && nm.length > 4) nm = nm.slice(0, -2) + "…";
+      t(nm, X0, y + 30, `600 24px ${SANS}`, "#E3ECE7"); g.fillStyle = "#5CC2DD"; g.beginPath(); g.roundRect(X0 + lw, y + 10, Math.max(bw2, 6), 24, 6); g.fill();
+      t(String(n), X0 + lw + Math.max(bw2, 6) + 12, y + 31, `700 22px ${SANS}`, "#E3ECE7"); y += 38; });
+    if (B.families.length > top.length && y + 26 < H - 90) t(`et ${B.families.length - top.length} autres familles${B.noFam ? ` · ${B.noFam} espèces sans famille dans ta base` : ""}`, 72, y + 26, `400 20px ${SANS}`, "#93A79E");
+    foot(g, 3); out.push(c); }
   return Promise.all(out.map((c) => new Promise((ok, ko) => { try { c.toBlob((b) => (b ? ok(b) : ko(new Error("image vide"))), "image/png"); } catch (e) { ko(new Error("une photo bloque l'image (Flickr ?)")); } })));
 }
 function screenAllSpecies() {
