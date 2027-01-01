@@ -447,7 +447,7 @@ const bilanFacts = (B) => {
   const f = [];
   if (B.bestDay) { const [d, ts] = B.bestDay; const l = ts.find((t) => t.l); f.push(["Meilleure journée", `${fmtDay(d)}${l ? ", " + l.l.replace(/--/g, " – ") : ""} : ${ts.length} ${plural(ts.length, "espèce")} pour la year list`]); }
   if (B.first) f.push(["Première espèce de l'année", `${M.name(B.first.e)}, le ${fmtShort(B.first.d)}`]);
-  if (B.last && B.last !== B.first) f.push(["Dernière nouvelle espèce", `${M.name(B.last.e)}, le ${fmtShort(B.last.d)}`]);
+  if (B.last && B.last !== B.first) f.push(["Dernière espèce de l'année", `${M.name(B.last.e)}, le ${fmtShort(B.last.d)}`]);
   if (B.days) f.push(["Jours avec une nouvelle espèce pour la year list", String(B.days)]);
   if (B.countries.length) f.push([B.countries.length > 1 ? `${B.countries.length} pays` : "Pays", B.countries.join(", ")]);
   if (B.photos) f.push(["Photos de l'année dans l'appli", `${B.photos}${B.master ? ` dont ${B.master} Masterclass` : ""}`]);
@@ -531,9 +531,9 @@ async function bilanImages(B) {
   // ---- 1. the numbers
   { const [c, g] = canvas(), t = T(g);
     t("MON ANNÉE ORNITHO", 72, 112, `500 28px ${MONO}`, "#93A79E"); t(String(B.y), 72, 238, `800 150px ${D}`, "#E3ECE7");
-    // top right: the totals at the end of the year
-    [["LIFER", B.tot.all], ["LIFER PHOTOGRAPHIÉS", B.tot.lp], ["FRANCE", B.tot.fr], ["FRANCE PHOTOGRAPHIÉS", B.tot.pf]].forEach(([l, n], i) => {
-      const yy = 86 + i * 80; t(l, W - 72, yy, `500 19px ${MONO}`, "#93A79E", "right"); t(String(n), W - 72, yy + 46, `800 44px ${D}`, "#E3ECE7", "right"); });
+    // on the right of the new ticks: the totals at the end of the year
+    [["Lifers", B.tot.all], ["Lifers photographiés", B.tot.lp], ["France", B.tot.fr], ["France photographiés", B.tot.pf]].forEach(([l, n], i) => {
+      const yy = 318 + i * 88; t(l, W - 72, yy, `500 22px ${SANS}`, "#93A79E", "right"); t(String(n), W - 72, yy + 46, `800 44px ${D}`, "#E3ECE7", "right"); });
     const big = [[LIFERS, "lifers photo", "#E98A55"], [PHOTO_FR, "nouvelles photo France", "#5CC2DD"], [VU, "nouvelles sans photo", "#E8C547"]]
       .map(([k, l, col]) => { const x = B.main.find((m) => m.cle === k); return x ? { ...x, l, col } : null; }).filter(Boolean);
     let y = 296;
@@ -584,7 +584,7 @@ async function bilanImages(B) {
     const left = B.lif.filter((t) => !pics.slice(0, k).some((x) => x.t === t)).map((t) => M.name(t.e));
     if (left.length) { g.font = `400 24px ${SANS}`; const ls = wrap(g, `Et aussi : ${left.join(", ")}`, W - 144).slice(0, 2); ls.forEach((l) => { t(l, 72, y, `400 24px ${SANS}`, "#C9D8D1"); y += 34; }); y += 10; }
     // the highlights, as many as fit
-    const order = [/^Meilleure/, /^Jours/, /pays|^Pays/, /^Mois/, /^Première/, /^Photos/, /^Dernière/];
+    const order = [/^Meilleure/, /^Première/, /^Dernière/, /^Jours/, /pays|^Pays/, /^Mois/, /^Photos/];
     const facts = bilanFacts(B).sort((a2, b2) => order.findIndex((r) => r.test(a2[0])) - order.findIndex((r) => r.test(b2[0])));
     for (const [k2, v] of facts) {
       g.font = `400 28px ${SANS}`; const ls = wrap(g, v, W - 144); const need = 34 + ls.length * 36 + 18;
