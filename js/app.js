@@ -439,6 +439,9 @@ function bilanOf(y) {
   // the totals at the end of the year: every species (photographed or not), Photo France, every species in France
   const upTo = (cle, fr) => (M.db.coches[cle] || []).filter((t) => (!t.d || t.d <= end) && (!fr || isFrance(t.p))).map((t) => t.e);
   const tot = { all: new Set([...upTo(LIFERS), ...upTo(VU)]).size, lp: new Set(upTo(LIFERS)).size, pf: new Set(upTo(PHOTO_FR)).size, fr: new Set([...upTo(PHOTO_FR), ...upTo(VU, true)]).size };
+  // new this year among them: species whose first tick (photographed or not) is of this year
+  const newOf = (cles, fr) => { const first = new Map(); cles.forEach((cle) => (M.db.coches[cle] || []).forEach((t) => { if (fr && cle === VU && !isFrance(t.p)) return; const d = t.d || "0000"; if (!first.has(t.e) || d < first.get(t.e)) first.set(t.e, d); })); return [...first.values()].filter((d) => d.slice(0, 4) === yy).length; };
+  tot.nAll = newOf([LIFERS, VU]); tot.nFr = newOf([PHOTO_FR, VU], true);
   const photosY = M.db.especes.filter((e) => M.bySp.has(e.id)).flatMap((e) => M.allPhotos(e.id).filter((p) => p.d && p.d.slice(0, 4) === yy));
   const master = photosY.filter((p) => p.q === (QUALITES[0] || {}).v).length;
   return { y, main, others, lif, pics, yl: ylf.length, ylw: ylw.length, prevF, prevW, rank, nYears: totals.length, months, monthsLif, bestDay, days, first: dated[0] || null, last: dated[dated.length - 1] || null, countries, tot, photos: photosY.length, master };
@@ -531,14 +534,16 @@ async function bilanImages(B) {
   // ---- 1. the numbers
   { const [c, g] = canvas(), t = T(g);
     t("MON ANNÉE ORNITHO", 72, 112, `500 28px ${MONO}`, "#93A79E"); t(String(B.y), 72, 238, `800 150px ${D}`, "#E3ECE7");
-    // on the right of the new ticks: the totals at the end of the year
-    [["Lifers", B.tot.all], ["Lifers photographiés", B.tot.lp], ["France", B.tot.fr], ["France photographiés", B.tot.pf]].forEach(([l, n], i) => {
-      const yy = 318 + i * 88; t(l, W - 72, yy, `500 22px ${SANS}`, "#93A79E", "right"); t(String(n), W - 72, yy + 46, `800 44px ${D}`, "#E3ECE7", "right"); });
-    const big = [[LIFERS, "lifers photo", "#E98A55"], [PHOTO_FR, "nouvelles photo France", "#5CC2DD"], [VU, "nouvelles sans photo", "#E8C547"]]
-      .map(([k, l, col]) => { const x = B.main.find((m) => m.cle === k); return x ? { ...x, l, col } : null; }).filter(Boolean);
-    let y = 296;
-    big.forEach((x) => { t("+" + x.n, 72, y + 90, `800 100px ${D}`, x.col); g.font = `800 100px ${D}`; const w = g.measureText("+" + x.n).width;
-      t(x.l, 72 + w + 28, y + 50, `600 34px ${SANS}`, "#E3ECE7"); t(`${x.total} au total`, 72 + w + 28, y + 90, `400 30px ${SANS}`, "#93A79E"); y += 118; });
+    // one line each: the new species of the year (left) and the total at the end of the year (right)
+    const lines = [["lifers", B.tot.nAll, B.tot.all, "photographiés ou non", "#E98A55"], ["lifers photographiés", (B.main.find((m) => m.cle === LIFERS) || {}).n || 0, B.tot.lp, "", "#E98A55"],
+      ["France", B.tot.nFr, B.tot.fr, "photographiés ou non", "#5CC2DD"], ["France photographiés", (B.main.find((m) => m.cle === PHOTO_FR) || {}).n || 0, B.tot.pf, "", "#5CC2DD"]];
+    let y = 300;
+    lines.forEach(([l, n, total, sub, col], i) => {
+      if (i === 2) y += 14;
+      t("+" + n, 72, y + 74, `800 86px ${D}`, col); g.font = `800 86px ${D}`; const w = Math.max(g.measureText("+" + n).width, g.measureText("+88").width);
+      t(l, 72 + w + 26, y + (sub ? 40 : 56), `600 32px ${SANS}`, "#E3ECE7"); if (sub) t(sub, 72 + w + 26, y + 76, `400 24px ${SANS}`, "#93A79E");
+      t(String(total), W - 72, y + 66, `800 58px ${D}`, "#E3ECE7", "right"); t("au total", W - 72, y + 96, `400 20px ${SANS}`, "#93A79E", "right");
+      y += 96; });
     // the year lists, side by side
     y += 14; const bw = (W - 144 - 20) / 2;
     [[`YEAR LIST FRANCE`, B.yl, B.prevF], [`YEAR LIST MONDE`, B.ylw, B.prevW]].forEach(([l, n, p], i) => {
@@ -553,7 +558,7 @@ async function bilanImages(B) {
     t("YEAR LIST PAR MOIS", 72, y, `500 24px ${MONO}`, "#93A79E");
     g.font = `500 22px ${MONO}`; const lg = "lifers photo du mois", lw = g.measureText(lg).width;
     g.fillStyle = "#E98A55"; g.beginPath(); g.arc(W - 72 - lw - 22, y - 8, 11, 0, Math.PI * 2); g.fill(); t(lg, W - 72, y, `500 22px ${MONO}`, "#E3ECE7", "right");
-    const mx = Math.max(1, ...B.months), bh = 140, bx = (W - 144) / 12, base = y + 50 + bh;
+    const mx = Math.max(1, ...B.months), bh = 118, bx = (W - 144) / 12, base = y + 50 + bh;
     B.months.forEach((n, i) => { const h = Math.round((n / mx) * bh), x = 72 + i * bx + 6, cx = x + (bx - 12) / 2, nl = B.monthsLif[i];
       g.fillStyle = "#5CC2DD"; g.beginPath(); g.roundRect(x, base - Math.max(h, 3), bx - 12, Math.max(h, 3), 6); g.fill();
       if (n) t(String(n), cx, base - h - 10, `${n === mx ? 800 : 600} 22px ${SANS}`, "#E3ECE7", "center");
