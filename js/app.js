@@ -534,16 +534,25 @@ async function bilanImages(B) {
   // ---- 1. the numbers
   { const [c, g] = canvas(), t = T(g);
     t("MON ANNÉE ORNITHO", 72, 112, `500 28px ${MONO}`, "#93A79E"); t(String(B.y), 72, 238, `800 150px ${D}`, "#E3ECE7");
-    // one line each: the new species of the year (left) and the total at the end of the year (right)
+    // one line each: the total at the end of the year (left) and the new species of the year (right); in a pair
+    // (lifers / photographiés, France / photographiés) the same « + » is written once, across the two lines
     const lines = [["lifers", B.tot.nAll, B.tot.all, "photographiés ou non", "#E98A55"], ["lifers photographiés", (B.main.find((m) => m.cle === LIFERS) || {}).n || 0, B.tot.lp, "", "#E98A55"],
       ["France", B.tot.nFr, B.tot.fr, "photographiés ou non", "#5CC2DD"], ["France photographiés", (B.main.find((m) => m.cle === PHOTO_FR) || {}).n || 0, B.tot.pf, "", "#5CC2DD"]];
-    let y = 300;
-    lines.forEach(([l, n, total, sub, col], i) => {
-      if (i === 2) y += 14;
-      t("+" + n, 72, y + 74, `800 86px ${D}`, col); g.font = `800 86px ${D}`; const w = Math.max(g.measureText("+" + n).width, g.measureText("+88").width);
-      t(l, 72 + w + 26, y + (sub ? 40 : 56), `600 32px ${SANS}`, "#E3ECE7"); if (sub) t(sub, 72 + w + 26, y + 76, `400 24px ${SANS}`, "#93A79E");
-      t(String(total), W - 72, y + 66, `800 58px ${D}`, "#E3ECE7", "right"); t("au total", W - 72, y + 96, `400 20px ${SANS}`, "#93A79E", "right");
-      y += 96; });
+    let y = 300; const RH = 96;
+    g.font = `800 72px ${D}`; const tw = Math.max(...lines.map((x) => g.measureText(String(x[2])).width));
+    for (let p = 0; p < 4; p += 2) {
+      const pair = [lines[p], lines[p + 1]], top = y;
+      pair.forEach(([l, n, total, sub], i) => { const yy = top + i * RH;
+        t(String(total), 72, yy + 70, `800 72px ${D}`, "#E3ECE7");
+        t(l, 72 + tw + 26, yy + (sub ? 40 : 56), `600 32px ${SANS}`, "#E3ECE7"); if (sub) t(sub, 72 + tw + 26, yy + 76, `400 24px ${SANS}`, "#93A79E"); });
+      const col = pair[0][4];
+      if (pair[0][1] === pair[1][1]) { t("+" + pair[0][1], W - 72, top + RH / 2 + 74, `800 96px ${D}`, col, "right");
+        g.font = `800 96px ${D}`; const bx = W - 72 - g.measureText("+" + pair[0][1]).width - 26; // a thin bracket: the same number for both lines
+        g.strokeStyle = col; g.globalAlpha = 0.6; g.lineWidth = 3; g.beginPath(); g.moveTo(bx - 12, top + 14); g.lineTo(bx, top + 14); g.lineTo(bx, top + 2 * RH - 10); g.lineTo(bx - 12, top + 2 * RH - 10); g.stroke(); g.globalAlpha = 1; }
+      else pair.forEach(([, n], i) => t("+" + n, W - 72, top + i * RH + 72, `800 76px ${D}`, col, "right"));
+      y = top + 2 * RH + 14;
+    }
+    y -= 14;
     // the year lists, side by side
     y += 14; const bw = (W - 144 - 20) / 2;
     [[`YEAR LIST FRANCE`, B.yl, B.prevF], [`YEAR LIST MONDE`, B.ylw, B.prevW]].forEach(([l, n, p], i) => {
