@@ -482,6 +482,35 @@ function screenBilan(y) {
     else { $("#bl-dl").click(); toast("Ce navigateur ne sait pas partager des images : elles sont téléchargées, tu peux les publier depuis tes fichiers."); }
   });
 }
+// a small flag drawn on a canvas (emoji flags do not show on every system): the countries of your lists, else the name
+function drawFlag(g, p, x, y, w, h) {
+  const c = isFrance(p) ? "france" : norm(p);
+  g.save(); g.beginPath(); g.roundRect(x, y, w, h, 4); g.clip();
+  const band = (cols, vertical) => cols.forEach(([col, a, b]) => { g.fillStyle = col; if (vertical) g.fillRect(x + w * a, y, w * (b - a), h); else g.fillRect(x, y + h * a, w, h * (b - a)); });
+  const cross = (bg, fg, t, inner) => { g.fillStyle = bg; g.fillRect(x, y, w, h); const cx = x + w * 0.36, cy = y + h / 2;
+    g.fillStyle = fg; g.fillRect(cx - t / 2, y, t, h); g.fillRect(x, cy - t / 2, w, t);
+    if (inner) { g.fillStyle = inner; const t2 = t * 0.5; g.fillRect(cx - t2 / 2, y, t2, h); g.fillRect(x, cy - t2 / 2, w, t2); } };
+  let known = true;
+  if (c === "france") band([["#0055A4", 0, 1 / 3], ["#FFFFFF", 1 / 3, 2 / 3], ["#EF4135", 2 / 3, 1]], true);
+  else if (c === "espagne") band([["#AA151B", 0, 0.25], ["#F1BF00", 0.25, 0.75], ["#AA151B", 0.75, 1]], false);
+  else if (c === "italie") band([["#009246", 0, 1 / 3], ["#FFFFFF", 1 / 3, 2 / 3], ["#CE2B37", 2 / 3, 1]], true);
+  else if (c === "belgique") band([["#000000", 0, 1 / 3], ["#FDDA24", 1 / 3, 2 / 3], ["#EF3340", 2 / 3, 1]], true);
+  else if (c === "allemagne") band([["#000000", 0, 1 / 3], ["#DD0000", 1 / 3, 2 / 3], ["#FFCE00", 2 / 3, 1]], false);
+  else if (c === "pays-bas") band([["#AE1C28", 0, 1 / 3], ["#FFFFFF", 1 / 3, 2 / 3], ["#21468B", 2 / 3, 1]], false);
+  else if (c === "islande") cross("#02529C", "#FFFFFF", h * 0.36, "#DC1E35");
+  else if (c === "norvege" || c === "norvège") cross("#BA0C2F", "#FFFFFF", h * 0.36, "#00205B");
+  else if (c === "suede" || c === "suède") cross("#006AA7", "#FECC02", h * 0.28);
+  else if (c === "danemark") cross("#C8102E", "#FFFFFF", h * 0.24);
+  else if (c === "finlande") cross("#FFFFFF", "#002F6C", h * 0.3);
+  else if (c === "suisse") { g.fillStyle = "#DA291C"; g.fillRect(x, y, w, h); g.fillStyle = "#FFFFFF"; const s2 = h * 0.62, cx = x + w / 2, cy = y + h / 2, t = s2 * 0.32; g.fillRect(cx - t / 2, cy - s2 / 2, t, s2); g.fillRect(cx - s2 / 2, cy - t / 2, s2, t); }
+  else if (c === "guyane") { // the flag of French Guiana: yellow above, green below the diagonal, a red star
+    g.fillStyle = "#008F39"; g.fillRect(x, y, w, h); g.fillStyle = "#FCD116"; g.beginPath(); g.moveTo(x, y); g.lineTo(x + w, y); g.lineTo(x, y + h); g.closePath(); g.fill();
+    const cx = x + w / 2, cy = y + h / 2, R = h * 0.3; g.fillStyle = "#E4002B"; g.beginPath(); for (let i = 0; i < 10; i++) { const r = i % 2 ? R * 0.42 : R, a = -Math.PI / 2 + (i * Math.PI) / 5; g.lineTo(cx + r * Math.cos(a), cy + r * Math.sin(a)); } g.closePath(); g.fill(); }
+  else known = false;
+  g.restore();
+  if (!known) { g.font = `700 ${Math.round(h * 0.5)}px 'IBM Plex Mono', monospace`; const s3 = String(p).slice(0, 3).toUpperCase(), tw = g.measureText(s3).width + 12; g.fillStyle = "rgba(0,0,0,.55)"; g.beginPath(); g.roundRect(x + w - tw, y, tw, h, 4); g.fill(); g.fillStyle = "#fff"; g.textAlign = "center"; g.fillText(s3, x + w - tw / 2, y + h * 0.68); return; }
+  g.strokeStyle = "rgba(255,255,255,.85)"; g.lineWidth = 2; g.beginPath(); g.roundRect(x, y, w, h, 4); g.stroke();
+}
 // the pictures (1080 × 1350, the portrait size of Instagram and co., to post together): 1. the numbers: the three
 // big ones, the year lists, the new species month by month, the other lists; 2. the lifers' photos and the highlights
 async function bilanImages(B) {
@@ -541,6 +570,7 @@ async function bilanImages(B) {
       g.save(); g.beginPath(); g.roundRect(cx, cy, cw, ch, 14); g.clip();
       const r = Math.max(cw / im.width, ch / im.height), iw = im.width * r, ih = im.height * r; g.drawImage(im, cx + (cw - iw) / 2, cy + (ch - ih) / 2, iw, ih);
       const sh = g.createLinearGradient(0, cy + ch - 64, 0, cy + ch); sh.addColorStop(0, "rgba(0,0,0,0)"); sh.addColorStop(1, "rgba(0,0,0,.72)"); g.fillStyle = sh; g.fillRect(cx, cy + ch - 64, cw, 64);
+      { const fw = cols === 4 ? 36 : 42, fh = Math.round(fw * 2 / 3); g.shadowColor = "rgba(0,0,0,.35)"; g.shadowBlur = 6; drawFlag(g, x.t.p, cx + cw - fw - 10, cy + 10, fw, fh); g.shadowBlur = 0; }
       g.font = `600 ${cols === 4 ? 18 : 21}px ${SANS}`; g.fillStyle = "#fff"; g.textAlign = "left"; let nm = M.name(x.t.e); while (g.measureText(nm).width > cw - 22 && nm.length > 4) nm = nm.slice(0, -2) + "…"; g.fillText(nm, cx + 11, cy + ch - 13);
       g.restore(); });
     let y = top + (k ? Math.ceil(k / cols) * (ch + gap) + 30 : 10);
