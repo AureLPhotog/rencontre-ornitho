@@ -32,7 +32,7 @@ function placeFields(st) {
     <p class="cap" id="f-trk" hidden></p>`;
 }
 function wirePlace(st, onChange) {
-  const show = (when) => { $("#f-coords").textContent = st.lat != null ? `${st.lat}, ${st.lon}${when ? ` · ton téléphone à ${when}` : ""}` : "Pas de coordonnées."; $("#f-clear").hidden = st.lat == null; };
+  const show = (when) => { $("#f-coords").textContent = st.lat != null ? `${st.lat}, ${st.lon}${when ? (/^\d/.test(when) ? ` · ton téléphone à ${when}` : ` · ${when}`) : ""}` : "Pas de coordonnées."; $("#f-clear").hidden = st.lat == null; };
   const others = M.db.lieux.filter((p) => p.lat != null).slice(0, 150);
   const mp = mapPicker($("#f-map"), { lat: st.lat, lon: st.lon, others }, (lat, lon, how) => {
     if (how === "gps-refusé") { toast("Position refusée ou introuvable."); return; }
@@ -199,6 +199,11 @@ export function renderAdd(view, q) {
     } else if (w && w.pays) { st.p = w.pays; $("#f-pays").value = w.pays; const own = ownPlaceNear(at); if (free() && (own || w.commune)) setL(own || w.commune); }
     refresh();
   });
+  // a sighting of today: your position, at once (unless a point is already there: a photo, the same sighting elsewhere)
+  if (st.lat == null && st.d === todayIso() && navigator.geolocation && mp.place) navigator.geolocation.getCurrentPosition((p) => {
+    if (st.lat != null || !$("#f-map") || !$("#f-map").isConnected || st.d !== todayIso()) return;
+    mp.place(+p.coords.latitude.toFixed(6), +p.coords.longitude.toFixed(6), null, "ta position");
+  }, () => {}, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
   // ---- the photo of the sighting: its date becomes the tick's, its point is the photo's GPS, else where your phone was
   // at its time (your day's track); the picture is sent with the ticks
   const phMsg = (t, cls = "") => { const m = $("#f-phmsg"); m.className = "msg " + cls; m.textContent = t; };
