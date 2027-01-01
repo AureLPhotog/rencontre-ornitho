@@ -638,10 +638,16 @@ async function bilanImages(B) {
     let lx = X0; lg.forEach(([l, col, n]) => { g.fillStyle = col; g.fillRect(lx, 222, 26, 6); t(`${l} · ${n}`, lx + 36, 232, `600 22px ${SANS}`, "#E3ECE7"); g.font = `600 22px ${SANS}`; lx += 36 + g.measureText(`${l} · ${n}`).width + 30; });
     // the calendar: one square a day, the darker the more new species for the year list
     let y = 690; t("LES JOURS QUI ONT FAIT LA YEAR LIST", 72, y, `500 22px ${MONO}`, "#93A79E");
-    const byD = new Map(B.byDay), jan1 = new Date(Date.UTC(B.y, 0, 1)), off = (jan1.getUTCDay() + 6) % 7, cs = 14, cg = 3, gx = 72 + Math.floor((W - 144 - 54 * 17) / 2), gy = y + 24;
+    // a column per week, a line per day of the week (named in front); the months apart, their initial above
+    const byD = new Map(B.byDay), jan1 = new Date(Date.UTC(B.y, 0, 1)), off = (jan1.getUTCDay() + 6) % 7, cs = 13, cg = 3, gap = 7, gx = 72 + 34, gy = y + 50;
     const mxd = Math.max(1, ...B.byDay.map((x) => x[1]));
-    for (let i = 0; i < 365 + (B.y % 4 === 0 ? 1 : 0); i++) { const d = new Date(jan1.getTime() + i * 864e5), iso = d.toISOString().slice(0, 10), k = i + off, col = Math.floor(k / 7), row = k % 7, n = byD.get(iso) || 0;
-      g.fillStyle = n ? `rgba(233,138,85,${0.45 + 0.55 * Math.min(1, n / Math.max(8, mxd * 0.6))})` : "rgba(255,255,255,.07)"; g.beginPath(); g.roundRect(gx + col * (cs + cg), gy + row * (cs + cg), cs, cs, 3); g.fill(); }
+    "LMMJVSD".split("").forEach((l, r) => t(l, 72, gy + r * (cs + cg) + cs - 1, `500 15px ${MONO}`, "#93A79E"));
+    const cell = (i) => { const k = i + off, col = Math.floor(k / 7), row = k % 7, m = new Date(jan1.getTime() + i * 864e5).getUTCMonth(); return { x: gx + col * (cs + cg) + m * gap, y: gy + row * (cs + cg), m }; };
+    const nDays = 365 + ((B.y % 4 === 0 && B.y % 100) || B.y % 400 === 0 ? 1 : 0);
+    let lastM = -1;
+    for (let i = 0; i < nDays; i++) { const d = new Date(jan1.getTime() + i * 864e5), iso = d.toISOString().slice(0, 10), p = cell(i), n = byD.get(iso) || 0;
+      if (p.m !== lastM) { lastM = p.m; t(["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."][p.m], p.x, gy - 12, `500 15px ${MONO}`, "#93A79E"); }
+      g.fillStyle = n ? `rgba(233,138,85,${0.45 + 0.55 * Math.min(1, n / Math.max(8, mxd * 0.6))})` : "rgba(255,255,255,.07)"; g.beginPath(); g.roundRect(p.x, p.y, cs, cs, 3); g.fill(); }
     y = gy + 7 * (cs + cg) + 34; t(`${B.days} jours · le plus beau : ${B.bestDay ? fmtShort(B.bestDay[0]) + " (" + B.bestDay[1].length + " espèces)" : "—"}`, 72, y, `400 22px ${SANS}`, "#C9D8D1");
     // the families
     y += 66; t("LES FAMILLES DE LA YEAR LIST", 72, y, `500 22px ${MONO}`, "#93A79E"); y += 20;
