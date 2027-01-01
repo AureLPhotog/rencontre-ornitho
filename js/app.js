@@ -621,11 +621,11 @@ async function bilanImages(B) {
       ls.forEach((l) => { t(l, 72, y + 26, `400 28px ${SANS}`, "#E3ECE7"); y += 36; }); y += 18;
     }
     foot(g, 2); out.push(c); }
-  // ---- 3. the year: the year list curve, the calendar
+  // ---- 3. the year: the year list curve, the calendar, the first orders
   { const [c, g] = canvas(), t = T(g);
     t(`MON ANNÉE ORNITHO ${B.y}`, 72, 112, `500 28px ${MONO}`, "#93A79E"); t("Year list au fil de l'année", 72, 190, `800 58px ${D}`, "#E3ECE7");
     // the curve: this year, the year before, the best other year (France)
-    const X0 = 72, X1 = W - 72, Y0 = 270, Y1 = 760, cur = B.curves.cur, lastDay = B.y === new Date().getFullYear() ? doy(todayIso()) : 365;
+    const X0 = 72, X1 = W - 72, Y0 = 260, Y1 = 590, cur = B.curves.cur, lastDay = B.y === new Date().getFullYear() ? doy(todayIso()) : 365;
     const mxv = Math.max(cur[365], B.curves.prev ? B.curves.prev[365] : 0, B.curves.best ? B.curves.best.c[365] : 0, 1);
     const px = (i) => X0 + (i / 365) * (X1 - X0), py = (v) => Y1 - (v / mxv) * (Y1 - Y0);
     g.strokeStyle = "rgba(255,255,255,.08)"; g.lineWidth = 1; for (let m = 0; m <= 12; m++) { const x = px(doy(`${B.y}-${String(Math.min(m + 1, 12)).padStart(2, "0")}-01`) * (m < 12 ? 1 : 0) + (m === 12 ? 365 : 0)); g.beginPath(); g.moveTo(x, Y0); g.lineTo(x, Y1); g.stroke(); }
@@ -638,9 +638,9 @@ async function bilanImages(B) {
     g.fillStyle = "#5CC2DD"; g.beginPath(); g.arc(px(lastDay), py(cur[lastDay]), 9, 0, Math.PI * 2); g.fill();
     let lx = X0; lg.forEach(([l, col, n]) => { g.fillStyle = col; g.fillRect(lx, 222, 26, 6); t(`${l} · ${n}`, lx + 36, 232, `600 22px ${SANS}`, "#E3ECE7"); g.font = `600 22px ${SANS}`; lx += 36 + g.measureText(`${l} · ${n}`).width + 30; });
     // the calendar: one square a day, the darker the more new species for the year list
-    let y = 880; t("LES JOURS QUI ONT FAIT LA YEAR LIST", 72, y, `500 22px ${MONO}`, "#93A79E");
+    let y = 690; t("LES JOURS QUI ONT FAIT LA YEAR LIST", 72, y, `500 22px ${MONO}`, "#93A79E");
     // a column per week, a line per day of the week (named in front); the months apart, their initial above
-    const byD = new Map(B.byDay), jan1 = new Date(Date.UTC(B.y, 0, 1)), off = (jan1.getUTCDay() + 6) % 7, cs = 13, ch = 20, cg = 3, gap = 7, gx = 72 + 34, gy = y + 50;
+    const byD = new Map(B.byDay), jan1 = new Date(Date.UTC(B.y, 0, 1)), off = (jan1.getUTCDay() + 6) % 7, cs = 13, ch = 18, cg = 3, gap = 7, gx = 72 + 34, gy = y + 50;
     const mxd = Math.max(1, ...B.byDay.map((x) => x[1]));
     "LMMJVSD".split("").forEach((l, r) => t(l, 72, gy + r * (ch + cg) + ch - 4, `500 15px ${MONO}`, "#93A79E"));
     const cell = (i) => { const k = i + off, col = Math.floor(k / 7), row = k % 7, m = new Date(jan1.getTime() + i * 864e5).getUTCMonth(); return { x: gx + col * (cs + cg) + m * gap, y: gy + row * (ch + cg), m }; };
@@ -650,6 +650,15 @@ async function bilanImages(B) {
       if (p.m !== lastM) { lastM = p.m; t(["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."][p.m], p.x, gy - 12, `500 15px ${MONO}`, "#93A79E"); }
       g.fillStyle = n ? `rgba(233,138,85,${0.45 + 0.55 * Math.min(1, n / Math.max(8, mxd * 0.6))})` : "rgba(255,255,255,.07)"; g.beginPath(); g.roundRect(p.x, p.y, cs, ch, 3); g.fill(); }
     y = gy + 7 * (ch + cg) + 40; t(`${B.days} jours · le plus beau : ${B.bestDay ? fmtShort(B.bestDay[0]) + " (" + B.bestDay[1].length + " espèces)" : "—"}`, 72, y, `400 22px ${SANS}`, "#C9D8D1");
+    // the first orders of the year list France
+    if (B.orders.length) { y += 64; t(`LE TOP DES ORDRES EN ${B.y}`, 72, y, `500 22px ${MONO}`, "#93A79E"); y += 18;
+      const top = B.orders.filter((r) => r.n).slice(0, 6), mf = Math.max(1, ...top.map((r) => r.n)), lw = 500, f1 = `600 24px ${SANS}`, f2 = `400 20px ${SANS}`;
+      const cut = (s, font, w) => { g.font = font; if (g.measureText(s).width <= w) return s; while (s.length > 3 && g.measureText(s + "…").width > w) s = s.slice(0, -1); return s.replace(/[ ,]+$/, "") + "…"; };
+      top.forEach((r) => { const bw2 = ((X1 - X0 - lw - 60) * r.n) / mf, nm = cut(ordName(r.o), f1, lw - 10);
+        t(nm, X0, y + 30, f1, "#E3ECE7"); g.font = f1; const w1 = g.measureText(nm).width + 10;
+        if (ORD[r.o] && w1 < lw - 60) t(cut(ORD[r.o].d, f2, lw - 10 - w1), X0 + w1, y + 30, f2, "#93A79E");
+        g.fillStyle = "#5CC2DD"; g.beginPath(); g.roundRect(X0 + lw, y + 10, Math.max(bw2, 6), 24, 6); g.fill();
+        t(String(r.n), X0 + lw + Math.max(bw2, 6) + 12, y + 31, `700 22px ${SANS}`, "#E3ECE7"); y += 37; }); }
     foot(g, 3); out.push(c); }
   // ---- 4. order by order: the species of the year list France against all your species seen in France
   if (B.orders.length) { const [c, g] = canvas(), t = T(g), X0 = 72, X1 = W - 72;
