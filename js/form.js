@@ -117,7 +117,7 @@ export function renderAdd(view, q) {
   const draft = store("ro.draft") || {};
   const st = { e: q.get("e") || draft.e || "", newName: "", photo: draft.photo !== false, d: q.get("d") || todayIso(), p: draft.p || "", zone: UI.zone !== undefined ? UI.zone : "rhone", l: "", lat: null, lon: null, t: "", picks: {} };
   const zones = zoneLists();
-  view.innerHTML = `<div class="screen"><h2>Nouvelle observation</h2>
+  view.innerHTML = `<div class="screen"><h2>Nouvelle observation</h2><p class="cap"><a href="#/sortie">📝 Sortie ornitho ? Commencer une liste (comme eBird ou Faune-France) →</a></p>
     <form id="add" class="form" autocomplete="off">
       <label>Espèce<div class="combo"><input class="field" id="f-sp" placeholder="Tape quelques lettres…" value="${esc(st.e ? M.name(st.e) : "")}" aria-autocomplete="list" aria-controls="f-sug"><ul id="f-sug" class="sug" role="listbox" hidden></ul></div></label>
       <p class="cap" id="f-known"></p>
@@ -298,6 +298,10 @@ export function renderAdd(view, q) {
     $$("[data-t]").forEach((i) => i.addEventListener("change", () => { st.picks[i.dataset.t] = { ...(st.picks[i.dataset.t] || {}), touched: true, checked: i.checked }; const x = st.targets.find((y) => y.cle === i.dataset.t); if (x) x.checked = i.checked; }));
     $$("[data-n]").forEach((i) => i.addEventListener("change", () => { st.picks[i.dataset.n] = { ...(st.picks[i.dataset.n] || {}), touched: true, checked: true, num: +i.value }; const x = st.targets.find((y) => y.cle === i.dataset.n); if (x) x.num = +i.value; }));
   }
+  // opened from a list (« Cocher »): its point, its place name and its count
+  if (q.get("lat") && mp.place) { mp.place(+q.get("lat"), +q.get("lon"), null, "point de la liste"); }
+  if (q.get("l")) setTimeout(() => { const li = $("#f-lieu"); if (li && li.isConnected) { li.value = q.get("l"); st.l = q.get("l"); st.autoL = null; } }, 1500);
+  if (q.get("t")) { st.t = q.get("t"); $("#f-det").value = st.t; }
   refresh();
 
   $("#add").addEventListener("submit", async (e) => {

@@ -1,7 +1,7 @@
 // Excel export (everything the app knows, one sheet per subject) and the exact JSON backup.
 import { todayIso, isFrance, srcName, qualite, cmp, byFr, INDIV, indivName, SP_FLAGS } from "./util.js";
 
-function download(name, blob) {
+export function download(name, blob) {
   const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name;
   document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
 }

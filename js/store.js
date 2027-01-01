@@ -18,14 +18,14 @@ export const DEFAULT_CFG = { owner: "AureLPhotog", repo: "rencontre-ornitho-data
 export class GitHubError extends Error { constructor(status, message) { super(message); this.status = status; } }
 
 // ---------- files <-> database ----------
-const P = { listes: "data/listes.json", especes: "data/especes.json", lieux: "data/lieux.json", taches: "data/a-faire.json" };
+const P = { listes: "data/listes.json", especes: "data/especes.json", lieux: "data/lieux.json", taches: "data/a-faire.json", sorties: "data/sorties.json" };
 const cochesPath = (cle) => `data/coches/${cle}.json`;
 const cleOfPath = (path) => (path.match(/^data\/coches\/([a-z0-9-]+)\.json$/) || [])[1];
 // what an outside source (Faune-France, eBird) says, kept from the last import: species -> [[date, place, lat, lon], …]
 const sourcePath = (k) => `data/sources/${k}.json`;
 const srcOfPath = (path) => (path.match(/^data\/sources\/([a-z0-9-]+)\.json$/) || [])[1];
 
-function emptyDb() { return { listes: [], especes: [], lieux: [], taches: [], coches: {}, sources: {}, photos: {}, vign: {} }; }
+function emptyDb() { return { listes: [], especes: [], lieux: [], taches: [], sorties: [], coches: {}, sources: {}, photos: {}, vign: {} }; }
 function dbFromFiles(files) {
   const db = emptyDb();
   for (const [path, f] of Object.entries(files)) {
@@ -34,6 +34,7 @@ function dbFromFiles(files) {
     else if (path === P.especes) db.especes = j.especes || [];
     else if (path === P.lieux) db.lieux = j.lieux || [];
     else if (path === P.taches) db.taches = j.taches || [];
+    else if (path === P.sorties) db.sorties = j.sorties || []; // the outings (« commencer une liste »), as eBird or Faune-France lists
     else if (srcOfPath(path)) db.sources[srcOfPath(path)] = j;
     else if (path === "data/ref/photos.json") db.photos = j.especes || {}; // the days you have photos of each species (read only)
     else if (path === "data/ref/vignettes.json") db.vign = j.especes || {}; // species -> { p: first photos [date, time, image, original file, zone], b: best }
@@ -47,6 +48,7 @@ function fileText(db, path) {
   if (path === P.especes) return stringifyRows({ version: 1 }, "especes", db.especes);
   if (path === P.lieux) return stringifyRows({ version: 1 }, "lieux", db.lieux);
   if (path === P.taches) return stringifyRows({ version: 1 }, "taches", db.taches);
+  if (path === P.sorties) return stringifyRows({ version: 1 }, "sorties", db.sorties);
   const k = srcOfPath(path);
   if (k) { const s = db.sources[k] || {}, sp = s.especes || {}; return `{"version":1,"source":${JSON.stringify(k)},"maj":${JSON.stringify(s.maj || "")},"especes":{\n${Object.keys(sp).sort().map((e) => JSON.stringify(e) + ":" + JSON.stringify(sp[e])).join(",\n")}\n}}\n`; }
   const cle = cleOfPath(path); return stringifyRows({ liste: cle }, "coches", db.coches[cle] || []);
@@ -63,6 +65,7 @@ export function opFiles(op) {
     case "add-lieu": return [P.lieux];
     case "set-tache": case "add-tache": case "del-tache": return [P.taches];
     case "set-source": return [sourcePath(op.source)];
+    case "add-sortie": case "set-sortie": case "del-sortie": return [P.sorties];
     default: return [];
   }
 }
@@ -81,6 +84,9 @@ export function applyOp(db, op) {
     case "set-tache": { const t = db.taches.find((x) => x.id === op.id); if (t) patchObj(t, op.patch); break; }
     case "del-tache": db.taches = db.taches.filter((t) => t.id !== op.id); break;
     case "set-source": db.sources[op.source] = op.data; break;
+    case "add-sortie": db.sorties = db.sorties || []; if (!db.sorties.some((x) => x.id === op.sortie.id)) { db.sorties.push({ ...op.sortie }); db.sorties.sort((a, b) => (a.d + (a.h0 || "")).localeCompare(b.d + (b.h0 || ""))); } break;
+    case "set-sortie": { const x = (db.sorties || []).find((o) => o.id === op.id); if (x) patchObj(x, op.patch); break; }
+    case "del-sortie": db.sorties = (db.sorties || []).filter((o) => o.id !== op.id); break;
   }
   return db;
 }
@@ -331,6 +337,9 @@ function inverseOp(db, op) {
     case "del-tick": { const t = (db.coches[op.cle] || []).find((x) => x.id === op.id); return t ? { kind: "add-tick", cle: op.cle, tick: JSON.parse(JSON.stringify(t)) } : null; }
     case "add-tache": return db.taches.some((t) => t.id === op.tache.id) ? null : { kind: "del-tache", id: op.tache.id };
     case "del-tache": { const t = db.taches.find((x) => x.id === op.id); return t ? { kind: "add-tache", tache: JSON.parse(JSON.stringify(t)) } : null; }
+    case "add-sortie": return (db.sorties || []).some((x) => x.id === op.sortie.id) ? null : { kind: "del-sortie", id: op.sortie.id };
+    case "set-sortie": { const p = prev((db.sorties || []).find((x) => x.id === op.id), op.patch); return p && { kind: "set-sortie", id: op.id, patch: p }; }
+    case "del-sortie": { const x = (db.sorties || []).find((o) => o.id === op.id); return x ? { kind: "add-sortie", sortie: JSON.parse(JSON.stringify(x)) } : null; }
     default: return null; // new lists, species, places and sources stay (harmless)
   }
 }

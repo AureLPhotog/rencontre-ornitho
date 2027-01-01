@@ -3,6 +3,7 @@ import { $, $$, esc, norm, plural, fmtDay, fmtShort, MOIS, MOIS_C, todayIso, yea
 import { Store } from "./store.js";
 import { buildModel, PHOTO_FR, LIFERS, VU } from "./model.js";
 import { renderAdd, renderEdit } from "./form.js";
+import { screenSortie, screenSortieView } from "./sortie.js";
 import { mapView, listMap, dropMaps, mapPicker } from "./map.js";
 import { photoBox, flickrKey, setFlickrKey } from "./photos.js";
 import { exportXlsx, exportJson } from "./export.js";
@@ -59,14 +60,14 @@ const ROUTES = [
   [/^#?\/?$/, screenHome], [/^#\/liste\/([\w-]+)(?:\?.*)?$/, screenList], [/^#\/annee(?:\/(\d{4}))?$/, screenYear],
   [/^#\/journal$/, screenJournal], [/^#\/album$/, screenAlbum], [/^#\/bilan(?:\/(\d{4}))?$/, screenBilan], [/^#\/especes$/, screenAllSpecies], [/^#\/espece\/([\w-]+)(?:\?(.*))?$/, screenSpecies], [/^#\/ajout(?:\?(.*))?$/, (q) => renderAdd(view, new URLSearchParams(q || ""))],
   [/^#\/coche\/([\w-]+)\/([\w-]+)$/, screenTick], [/^#\/liste\/([\w-]+)\/plusieurs$/, screenBulk], [/^#\/lieux$/, screenPlaces], [/^#\/lieu\?(.*)$/, screenPlace], [/^#\/coche\/([\w-]+)\/([\w-]+)\/modifier$/, (cle, id) => renderEdit(view, cle, id)], [/^#\/plus$/, screenMore], [/^#\/calendrier$/, screenCalendar],
-  [/^#\/a-faire$/, screenTodo], [/^#\/carte\/([\w-]+)$/, screenListMap], [/^#\/reglages$/, screenSettings], [/^#\/listes$/, () => screenLists(view)], [/^#\/import$/, () => screenImport(view)],
+  [/^#\/a-faire$/, screenTodo], [/^#\/sortie$/, () => screenSortie(view)], [/^#\/sortie\/([\w-]+)$/, (id) => screenSortieView(view, id)], [/^#\/carte\/([\w-]+)$/, screenListMap], [/^#\/reglages$/, screenSettings], [/^#\/listes$/, () => screenLists(view)], [/^#\/import$/, () => screenImport(view)],
 ];
 let current = "";
 export function go(hash) { if (location.hash === hash) route(); else location.hash = hash; }
 function route(soft) {
   const h = location.hash || "#/";
   if (!S.ready && !/^#\/reglages/.test(h)) { location.replace("#/reglages"); return; }
-  if (soft && (/^#\/(ajout|coche|listes|import|carte)/.test(h) || /\/plusieurs$/.test(h) || /^#\/lieu\?/.test(h))) return; // never redraw a form while it is open
+  if (soft && (/^#\/(ajout|coche|listes|import|carte|sortie$)/.test(h) || /\/plusieurs$/.test(h) || /^#\/lieu\?/.test(h))) return; // never redraw a form while it is open
   if (soft && h === current && document.querySelector(".keep-scroll")) { const y = scrollY; draw(h); scrollTo(0, y); return; }
   draw(h);
 }
@@ -1187,6 +1188,7 @@ function screenSpecies(sid, q) {
 function screenMore() {
   const c = M.checks(), open = M.db.taches.map(taskView).filter((v) => !v.done).length;
   view.innerHTML = `<div class="screen"><h2>Plus</h2><nav class="menu">
+    <a href="#/sortie"><b>Commencer une liste</b><small>Une sortie notée espèce par espèce, comme sur eBird ou Faune-France, puis exportée${(M.db.sorties || []).length ? ` · ${(M.db.sorties || []).length} ${plural((M.db.sorties || []).length, "liste")}` : ""}</small></a>
     <a href="#/bilan"><b>Bilan de l'année</b><small>Les nouvelles coches de chaque liste, en image à partager</small></a>
     <a href="#/calendrier"><b>Calendrier des coches photo</b><small>Toutes les années superposées</small></a>
     <a href="#/a-faire"><b>À faire</b><small>${open} ${plural(open, "tâche")} · ${c.undated.length} coches sans date · ${c.yearMissing.length + c.nested.length + c.srcDate.length + c.photoEarlier.length + c.zoneFirst.length} incohérences</small></a>
