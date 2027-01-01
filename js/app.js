@@ -410,91 +410,151 @@ function screenAlbum() {
   $("#al-g")._lb = { total: () => ps.length, more: () => { if (shown >= ps.length) return false; more(); return true; } };
   redraw();
 }
-// ---------- the year's summary: the new ticks of each list (not the year lists), and a picture to share ----------
+// ---------- the year's summary: the new ticks of each list (not the year lists), the year lists, the highlights,
+// and two pictures to share (the numbers; the lifers and the highlights) ----------
 function bilanOf(y) {
-  const end = `${y}-12-31`, yy = String(y);
+  const end = `${y}-12-31`, yy = String(y), MAIN = [LIFERS, PHOTO_FR, VU];
   const stat = (cle) => { const ts = M.db.coches[cle] || []; const neu = ts.filter((t) => t.d && t.d.slice(0, 4) === yy); return { cle, nom: L(cle).nom, neu, n: neu.length, total: ts.filter((t) => !t.d || t.d <= end).length }; };
-  const main = [LIFERS, PHOTO_FR, VU].filter((c) => M.liste.has(c)).map(stat);
-  const others = []; const put = (l, depth) => { others.push({ ...stat(l.cle), depth }); M.listes.filter((x) => x.dans === l.cle && x.type !== "annee" && ![LIFERS, PHOTO_FR, VU].includes(x.cle)).forEach((x) => put(x, depth + 1)); };
-  M.listes.filter((l) => l.type !== "annee" && ![LIFERS, PHOTO_FR, VU].includes(l.cle) && (!l.dans || [LIFERS, PHOTO_FR, VU].includes(l.dans) || !M.liste.has(l.dans))).forEach((l) => put(l, 0));
+  const main = MAIN.filter((c) => M.liste.has(c)).map(stat);
+  const others = []; const put = (l, depth) => { others.push({ ...stat(l.cle), depth }); M.listes.filter((x) => x.dans === l.cle && x.type !== "annee" && !MAIN.includes(x.cle)).forEach((x) => put(x, depth + 1)); };
+  M.listes.filter((l) => l.type !== "annee" && !MAIN.includes(l.cle) && (!l.dans || MAIN.includes(l.dans) || !M.liste.has(l.dans))).forEach((l) => put(l, 0));
   // the new lifers of the year, in their order, with a photo (the best labelled first for the picture)
   const lif = (main.find((x) => x.cle === LIFERS) || { neu: [] }).neu.slice().sort((a, b) => (a.n || 0) - (b.n || 0) || cmp(a.d, b.d));
   const QR = Object.fromEntries(QUALITES.map((q, i) => [q.v, i]));
   const pics = lif.map((t) => ({ t, p: M.photosFor(t)[0] || null })).filter((x) => x.p).sort((a, b) => (QR[a.t.q] ?? 9) - (QR[b.t.q] ?? 9) || cmp(a.t.d, b.t.d));
-  return { y, main, others, lif, pics, yl: M.yearList(y, "fr").length, ylw: M.yearList(y, "monde").length };
+  // the year lists: France, and with the trips abroad; the year before; the rank among the finished years
+  const ylf = M.yearList(y, "fr"), ylw = M.yearList(y, "monde");
+  const prevF = M.years.includes(y - 1) ? M.yearList(y - 1, "fr").length : null, prevW = M.years.includes(y - 1) ? M.yearList(y - 1, "monde").length : null;
+  const totals = M.years.filter((x) => x <= y).map((x) => ({ x, n: M.yearList(x, "fr").length }));
+  const rank = totals.slice().sort((a, b) => b.n - a.n).findIndex((r) => r.x === y) + 1;
+  // highlights
+  const months = Array(12).fill(0); ylw.forEach((t) => { if (t.d) months[+t.d.slice(5, 7) - 1]++; });
+  const byDay = new Map(); ylw.forEach((t) => { if (t.d) byDay.set(t.d, [...(byDay.get(t.d) || []), t]); });
+  const bestDay = [...byDay].sort((a, b) => b[1].length - a[1].length || cmp(a[0], b[0]))[0] || null;
+  const days = new Set(M.ticks.filter((t) => t.d && t.d.slice(0, 4) === yy).map((t) => t.d)).size;
+  const dated = ylw.filter((t) => t.d).sort((a, b) => cmp(a.d, b.d) || a.rank - b.rank);
+  const countries = [...new Set(ylw.map((t) => (isFrance(t.p) ? "France" : t.p)).filter(Boolean))];
+  // new this year (lifer or first photo in France) and only occasional in France
+  const occ = (sid) => { const st = (M.esp.get(sid) || {}).st || []; return st[3] && !st[0] && !st[1] && !st[2]; };
+  const rares = [...new Set([...lif, ...(main.find((x) => x.cle === PHOTO_FR) || { neu: [] }).neu].map((t) => t.e))].filter(occ);
+  const photosY = M.db.especes.filter((e) => M.bySp.has(e.id)).flatMap((e) => M.allPhotos(e.id).filter((p) => p.d && p.d.slice(0, 4) === yy));
+  const master = photosY.filter((p) => p.q === (QUALITES[0] || {}).v).length;
+  return { y, main, others, lif, pics, yl: ylf.length, ylw: ylw.length, prevF, prevW, rank, nYears: totals.length, months, bestDay, days, first: dated[0] || null, last: dated[dated.length - 1] || null, countries, rares, photos: photosY.length, master };
 }
+const bilanFacts = (B) => {
+  const f = [];
+  if (B.bestDay) { const [d, ts] = B.bestDay; const l = ts.find((t) => t.l); f.push(["Meilleure journée", `${fmtDay(d)}${l ? ", " + l.l : ""} : ${ts.length} ${plural(ts.length, "espèce")} pour la year list`]); }
+  if (B.first) f.push(["Première espèce de l'année", `${M.name(B.first.e)}, le ${fmtShort(B.first.d)}`]);
+  if (B.last && B.last !== B.first) f.push(["Dernière nouvelle espèce", `${M.name(B.last.e)}, le ${fmtShort(B.last.d)}`]);
+  if (B.days) f.push(["Jours avec une nouvelle coche", String(B.days)]);
+  if (B.countries.length) f.push([B.countries.length > 1 ? `${B.countries.length} pays` : "Pays", B.countries.join(", ")]);
+  if (B.rares.length) f.push([`${B.rares.length} ${B.rares.length > 1 ? "espèces occasionnelles" : "espèce occasionnelle"} en France`, B.rares.map((s) => M.name(s)).join(", ")]);
+  if (B.photos) f.push(["Photos de l'année dans l'appli", `${B.photos}${B.master ? ` dont ${B.master} Masterclass` : ""}`]);
+  const mi = B.months.indexOf(Math.max(...B.months)); if (B.months[mi]) f.push(["Mois le plus riche", `${["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"][mi]} : ${B.months[mi]} nouvelles espèces`]);
+  return f;
+};
 function screenBilan(y) {
   const now = new Date(), def = now.getMonth() === 0 ? now.getFullYear() - 1 : now.getFullYear();
   const years = [...new Set(M.ticks.filter((t) => t.d).map((t) => +t.d.slice(0, 4)))].sort((a, b) => a - b);
   const year = +(y || def); const B = bilanOf(year);
   const mainLbl = { [LIFERS]: "Nouveaux lifers photo", [PHOTO_FR]: "Nouvelles coches photo France", [VU]: "Nouvelles coches sans photo" };
+  const vs = (n, p) => (p == null ? "" : `${n >= p ? "+" : "−"}${Math.abs(n - p)} par rapport à ${year - 1} (${p})`);
   view.innerHTML = `<div class="screen"><header class="phead"><a class="back" href="#/plus">← Plus</a><h1>Bilan ${year}</h1>
     <p class="cap">Les nouvelles coches de l'année dans chaque liste, et le total au 31 décembre. <select class="field inl" id="bl-y">${years.slice().reverse().map((x) => `<option ${x === year ? "selected" : ""}>${x}</option>`).join("")}</select></p></header>
     <div class="bl-main">${B.main.map((x) => `<a class="bl-c" href="#/liste/${esc(x.cle)}"><small>${esc(mainLbl[x.cle] || x.nom)}</small><b>+${x.n}</b><span>${x.total} au total</span></a>`).join("")}
-      <a class="bl-c" href="#/annee/${year}"><small>Year list ${year} · France</small><b>${B.yl}</b><span>${B.ylw !== B.yl ? `${B.ylw} avec l'étranger` : "espèces"}</span></a></div>
-    <p class="row"><button type="button" class="btn btn-primary" id="bl-share">Partager l'image du bilan</button> <button type="button" class="btn" id="bl-dl">Télécharger</button></p>
+      <a class="bl-c" href="#/annee/${year}"><small>Year list ${year} · France</small><b>${B.yl}</b><span>${B.rank ? `${B.rank === 1 ? "ta meilleure" : B.rank + "e sur " + B.nYears} · ` : ""}${vs(B.yl, B.prevF)}</span></a>
+      <a class="bl-c" href="#/annee/${year}"><small>Year list ${year} · monde</small><b>${B.ylw}</b><span>${vs(B.ylw, B.prevW) || "France et étranger"}</span></a></div>
+    <p class="row"><button type="button" class="btn btn-primary" id="bl-share">Partager les images du bilan</button> <button type="button" class="btn" id="bl-dl">Télécharger</button></p>
     <div id="bl-prev" class="bl-prev"></div>
+    <section><h3 class="minor">Faits marquants</h3><dl class="bl-f">${bilanFacts(B).map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl></section>
     <section><h3 class="minor">Toutes les listes</h3><div class="tblwrap"><table class="cmp bl-t"><thead><tr><th>Liste</th><th>Nouvelles en ${year}</th><th>Total</th></tr></thead><tbody>
       ${[...B.main.map((x) => ({ ...x, depth: 0 })), ...B.others].map((x) => `<tr class="${x.n ? "" : "muted"}"><td style="padding-left:${8 + x.depth * 14}px"><a href="#/liste/${esc(x.cle)}">${esc(x.nom)}</a></td><td><b>${x.n ? "+" + x.n : "—"}</b></td><td>${x.total}</td></tr>`).join("")}
+      <tr><td><a href="#/annee/${year}">Year list ${year} · France</a></td><td><b>${B.yl}</b></td><td></td></tr><tr><td><a href="#/annee/${year}">Year list ${year} · monde</a></td><td><b>${B.ylw}</b></td><td></td></tr>
     </tbody></table></div></section>
     ${B.lif.length ? `<section><h3 class="minor">Tes ${B.lif.length} lifers de ${year}</h3><ul class="ticks">${B.lif.map((t) => row(t, { rank: t.n })).join("")}</ul></section>` : ""}</div>`;
   $("#bl-y").addEventListener("change", (e) => go(`#/bilan/${e.target.value}`));
-  let blob = null;
-  const make = async () => { if (!blob) blob = await bilanImage(B); return blob; };
-  const file = () => new File([blob], `bilan-ornitho-${year}.png`, { type: "image/png" });
-  make().then((b) => { $("#bl-prev").innerHTML = `<img alt="Bilan ${year}" src="${URL.createObjectURL(b)}">`; }).catch((e) => { $("#bl-prev").textContent = "L'image n'a pas pu être faite : " + e.message; });
-  $("#bl-dl").addEventListener("click", async () => { await make(); const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `bilan-ornitho-${year}.png`; document.body.appendChild(a); a.click(); setTimeout(() => a.remove(), 500); });
+  let blobs = null;
+  const make = async () => { if (!blobs) blobs = await bilanImages(B); return blobs; };
+  const files = () => blobs.map((b, i) => new File([b], `bilan-ornitho-${year}-${i + 1}.png`, { type: "image/png" }));
+  make().then((bs) => { $("#bl-prev").innerHTML = bs.map((b, i) => `<img alt="Bilan ${year}, image ${i + 1}" src="${URL.createObjectURL(b)}">`).join(""); }).catch((e) => { $("#bl-prev").textContent = "Les images n'ont pas pu être faites : " + e.message; });
+  $("#bl-dl").addEventListener("click", async () => { await make(); files().forEach((f, i) => setTimeout(() => { const a = document.createElement("a"); a.href = URL.createObjectURL(f); a.download = f.name; document.body.appendChild(a); a.click(); setTimeout(() => a.remove(), 500); }, i * 400)); });
   $("#bl-share").addEventListener("click", async () => {
-    await make(); const f = file();
-    if (navigator.canShare && navigator.canShare({ files: [f] })) { try { await navigator.share({ files: [f], title: `Mon année ornitho ${year}` }); } catch (_) {} }
-    else { $("#bl-dl").click(); toast("Ce navigateur ne sait pas partager une image : elle est téléchargée, tu peux la publier depuis tes fichiers."); }
+    await make(); const fs = files();
+    if (navigator.canShare && navigator.canShare({ files: fs })) { try { await navigator.share({ files: fs, title: `Mon année ornitho ${year}` }); } catch (_) {} }
+    else { $("#bl-dl").click(); toast("Ce navigateur ne sait pas partager des images : elles sont téléchargées, tu peux les publier depuis tes fichiers."); }
   });
 }
-// the picture (1080 × 1350, the portrait size of Instagram and co.): the three big numbers, the year list, the other
-// lists with new ticks, and up to 6 photos of the year's lifers
-async function bilanImage(B) {
-  const W = 1080, H = 1350, c = document.createElement("canvas"); c.width = W; c.height = H; const g = c.getContext("2d");
+// the pictures (1080 × 1350, the portrait size of Instagram and co., to post together): 1. the numbers: the three
+// big ones, the year lists, the new species month by month, the other lists; 2. the lifers' photos and the highlights
+async function bilanImages(B) {
+  const W = 1080, H = 1350;
   try { await Promise.all(["800 120px Literata", "600 40px Literata", "500 28px 'IBM Plex Mono'", "400 30px 'Public Sans'", "600 30px 'Public Sans'"].map((f) => document.fonts.load(f))); } catch (_) {}
-  const D = "Literata, Georgia, serif", B_ = "'Public Sans', system-ui, sans-serif", MONO = "'IBM Plex Mono', monospace";
-  const bg = g.createLinearGradient(0, 0, W, H); bg.addColorStop(0, "#0E1A17"); bg.addColorStop(1, "#16302A"); g.fillStyle = bg; g.fillRect(0, 0, W, H);
-  g.fillStyle = "rgba(92,194,221,.10)"; g.beginPath(); g.arc(W - 80, 120, 260, 0, Math.PI * 2); g.fill();
-  const txt = (s, x, y, font, color, align = "left") => { g.font = font; g.fillStyle = color; g.textAlign = align; g.fillText(s, x, y); };
-  txt("MON ANNÉE ORNITHO", 72, 112, `500 28px ${MONO}`, "#93A79E");
-  txt(String(B.y), 72, 238, `800 150px ${D}`, "#E3ECE7");
-  // the big numbers
-  const big = [[LIFERS, "lifers photo", "#E98A55"], [PHOTO_FR, "nouvelles photo France", "#5CC2DD"], [VU, "nouvelles sans photo", "#E8C547"]]
-    .map(([k, l, col]) => { const x = B.main.find((m) => m.cle === k); return x ? { ...x, l, col } : null; }).filter(Boolean);
-  let y = 330;
-  big.forEach((x) => {
-    txt("+" + x.n, 72, y + 92, `800 110px ${D}`, x.col);
-    const w = (g.font = `800 110px ${D}`, g.measureText("+" + x.n).width);
-    txt(x.l, 72 + w + 28, y + 52, `600 34px ${B_}`, "#E3ECE7");
-    txt(`${x.total} au total`, 72 + w + 28, y + 94, `400 30px ${B_}`, "#93A79E");
-    y += 136;
-  });
-  txt(`Year list ${B.y} : ${B.yl} espèces en France${B.ylw !== B.yl ? ` · ${B.ylw} avec l'étranger` : ""}`, 72, y + 36, `600 32px ${B_}`, "#E3ECE7");
-  y += 60;
-  const more = B.others.filter((x) => x.n).sort((a, b) => b.n - a.n).slice(0, 6);
-  if (more.length) { g.font = `500 26px ${MONO}`; let x = 72; const yy = y + 30; more.forEach((m) => { const s = `${m.nom.toUpperCase()} +${m.n}`; const w = g.measureText(s).width + 28; if (x + w > W - 72) return; g.fillStyle = "rgba(255,255,255,.08)"; g.beginPath(); g.roundRect(x, yy - 30, w, 44, 10); g.fill(); g.fillStyle = "#C9D8D1"; g.textAlign = "left"; g.fillText(s, x + 14, yy); x += w + 12; }); y += 70; }
-  // the photos of the lifers
-  const pics = B.pics.slice(0, 6), cols = 3, gap = 14, top = Math.max(y + 20, 880), cw = (W - 144 - gap * (cols - 1)) / cols, ch = Math.min(cw * 0.75, (H - 110 - top - gap) / Math.max(1, Math.ceil(pics.length / cols)));
-  const load = (p) => new Promise(async (ok) => {
-    try { const u = p.img ? await S.imageUrl(p.img) : p.url; if (!u) return ok(null); const im = new Image(); if (!/^blob:/.test(u)) im.crossOrigin = "anonymous"; im.onload = () => ok(im); im.onerror = () => ok(null); im.src = u; } catch (_) { ok(null); }
-  });
-  const ims = await Promise.all(pics.map((x) => load(x.p)));
-  let k = 0;
-  pics.forEach((x, i) => {
-    const im = ims[i]; if (!im) return;
-    const cx = 72 + (k % cols) * (cw + gap), cy = top + Math.floor(k / cols) * (ch + gap); k++;
-    g.save(); g.beginPath(); g.roundRect(cx, cy, cw, ch, 14); g.clip();
-    const r = Math.max(cw / im.width, ch / im.height), iw = im.width * r, ih = im.height * r; g.drawImage(im, cx + (cw - iw) / 2, cy + (ch - ih) / 2, iw, ih);
-    const sh = g.createLinearGradient(0, cy + ch - 70, 0, cy + ch); sh.addColorStop(0, "rgba(0,0,0,0)"); sh.addColorStop(1, "rgba(0,0,0,.7)"); g.fillStyle = sh; g.fillRect(cx, cy + ch - 70, cw, 70);
-    g.font = `600 22px ${B_}`; g.fillStyle = "#fff"; g.textAlign = "left"; let nm = M.name(x.t.e); while (g.measureText(nm).width > cw - 24 && nm.length > 4) nm = nm.slice(0, -2) + "…"; g.fillText(nm, cx + 12, cy + ch - 14);
-    g.restore();
-  });
-  txt("Rencontre Ornitho", 72, H - 52, `600 30px ${D}`, "#E3ECE7");
-  txt(B.lif.length > pics.length ? `${B.lif.length} lifers cette année` : "", W - 72, H - 52, `400 26px ${B_}`, "#93A79E", "right");
-  return new Promise((ok, ko) => { try { c.toBlob((b) => (b ? ok(b) : ko(new Error("image vide"))), "image/png"); } catch (e) { ko(new Error("une photo bloque l'image (Flickr ?)")); } });
+  const D = "Literata, Georgia, serif", SANS = "'Public Sans', system-ui, sans-serif", MONO = "'IBM Plex Mono', monospace";
+  const canvas = () => { const c = document.createElement("canvas"); c.width = W; c.height = H; const g = c.getContext("2d");
+    const bg = g.createLinearGradient(0, 0, W, H); bg.addColorStop(0, "#0E1A17"); bg.addColorStop(1, "#16302A"); g.fillStyle = bg; g.fillRect(0, 0, W, H);
+    g.fillStyle = "rgba(92,194,221,.10)"; g.beginPath(); g.arc(W - 80, 120, 260, 0, Math.PI * 2); g.fill(); return [c, g]; };
+  const T = (g) => (s, x, y, font, color, align = "left") => { g.font = font; g.fillStyle = color; g.textAlign = align; g.fillText(s, x, y); };
+  const wrap = (g, s, maxW) => { const out = []; let line = ""; for (const w of s.split(" ")) { const t = line ? line + " " + w : w; if (g.measureText(t).width > maxW && line) { out.push(line); line = w; } else line = t; } if (line) out.push(line); return out; };
+  const foot = (g, n) => { T(g)("Rencontre Ornitho", 72, H - 52, `600 30px ${D}`, "#E3ECE7"); T(g)(`${n} / 2`, W - 72, H - 52, `500 26px ${MONO}`, "#93A79E", "right"); };
+  const out = [];
+  // ---- 1. the numbers
+  { const [c, g] = canvas(), t = T(g);
+    t("MON ANNÉE ORNITHO", 72, 112, `500 28px ${MONO}`, "#93A79E"); t(String(B.y), 72, 238, `800 150px ${D}`, "#E3ECE7");
+    const big = [[LIFERS, "lifers photo", "#E98A55"], [PHOTO_FR, "nouvelles photo France", "#5CC2DD"], [VU, "nouvelles sans photo", "#E8C547"]]
+      .map(([k, l, col]) => { const x = B.main.find((m) => m.cle === k); return x ? { ...x, l, col } : null; }).filter(Boolean);
+    let y = 310;
+    big.forEach((x) => { t("+" + x.n, 72, y + 92, `800 104px ${D}`, x.col); g.font = `800 104px ${D}`; const w = g.measureText("+" + x.n).width;
+      t(x.l, 72 + w + 28, y + 52, `600 34px ${SANS}`, "#E3ECE7"); t(`${x.total} au total`, 72 + w + 28, y + 94, `400 30px ${SANS}`, "#93A79E"); y += 128; });
+    // the year lists, side by side
+    y += 14; const bw = (W - 144 - 20) / 2;
+    [[`YEAR LIST FRANCE`, B.yl, B.prevF], [`YEAR LIST MONDE`, B.ylw, B.prevW]].forEach(([l, n, p], i) => {
+      const x = 72 + i * (bw + 20); g.fillStyle = "rgba(255,255,255,.07)"; g.beginPath(); g.roundRect(x, y, bw, 170, 18); g.fill();
+      t(l, x + 26, y + 46, `500 24px ${MONO}`, "#93A79E"); t(String(n), x + 26, y + 124, `800 76px ${D}`, "#E3ECE7");
+      if (p != null) { g.font = `800 76px ${D}`; const w = g.measureText(String(n)).width; t(`${n >= p ? "+" : "−"}${Math.abs(n - p)} vs ${B.y - 1}`, x + 26 + w + 16, y + 118, `600 26px ${SANS}`, n >= p ? "#7BD39C" : "#FF8A80"); }
+      if (i === 0 && B.rank === 1 && B.nYears > 1) t("ta meilleure année", x + 26, y + 156, `400 22px ${SANS}`, "#93A79E");
+    });
+    y += 210;
+    // the new species of the year list, month by month
+    t("NOUVELLES ESPÈCES PAR MOIS", 72, y, `500 24px ${MONO}`, "#93A79E");
+    const mx = Math.max(1, ...B.months), bh = 160, bx = (W - 144) / 12, base = y + 64 + bh;
+    B.months.forEach((n, i) => { const h = Math.round((n / mx) * bh), x = 72 + i * bx + 6;
+      g.fillStyle = n === mx ? "#E98A55" : "#5CC2DD"; g.beginPath(); g.roundRect(x, base - Math.max(h, 3), bx - 12, Math.max(h, 3), 6); g.fill();
+      if (n) t(String(n), x + (bx - 12) / 2, base - h - 10, `600 22px ${SANS}`, "#E3ECE7", "center");
+      t("JFMAMJJASOND"[i], x + (bx - 12) / 2, base + 32, `500 22px ${MONO}`, "#93A79E", "center"); });
+    y = base + 70;
+    const more = B.others.filter((x) => x.n).sort((a, b) => b.n - a.n).slice(0, 8);
+    if (more.length && y < H - 130) { g.font = `500 24px ${MONO}`; let x = 72, yy = y + 26; more.forEach((m) => { const s = `${m.nom.toUpperCase()} +${m.n}`, w = g.measureText(s).width + 28; if (x + w > W - 72) { x = 72; yy += 56; } if (yy > H - 120) return; g.fillStyle = "rgba(255,255,255,.08)"; g.beginPath(); g.roundRect(x, yy - 30, w, 44, 10); g.fill(); g.fillStyle = "#C9D8D1"; g.textAlign = "left"; g.fillText(s, x + 14, yy); x += w + 12; }); }
+    foot(g, 1); out.push(c); }
+  // ---- 2. the lifers and the highlights
+  { const [c, g] = canvas(), t = T(g);
+    t(`MON ANNÉE ORNITHO ${B.y}`, 72, 112, `500 28px ${MONO}`, "#93A79E");
+    t(B.lif.length ? `${B.lif.length} ${plural(B.lif.length, "lifer")}` : "Faits marquants", 72, 200, `800 80px ${D}`, "#E98A55");
+    const pics = B.pics.slice(0, 8), cols = pics.length > 6 ? 4 : 3, gap = 12, top = 240, cw = (W - 144 - gap * (cols - 1)) / cols, ch = Math.round(cw * (cols === 4 ? 0.8 : 0.7));
+    const load = (p) => new Promise(async (ok) => {
+      try { const u = p.img ? await S.imageUrl(p.img) : p.url; if (!u) return ok(null); const im = new Image(); if (!/^blob:/.test(u)) im.crossOrigin = "anonymous"; im.onload = () => ok(im); im.onerror = () => ok(null); im.src = u; } catch (_) { ok(null); }
+    });
+    const ims = await Promise.all(pics.map((x) => load(x.p))); let k = 0;
+    pics.forEach((x, i) => { const im = ims[i]; if (!im) return;
+      const cx = 72 + (k % cols) * (cw + gap), cy = top + Math.floor(k / cols) * (ch + gap); k++;
+      g.save(); g.beginPath(); g.roundRect(cx, cy, cw, ch, 14); g.clip();
+      const r = Math.max(cw / im.width, ch / im.height), iw = im.width * r, ih = im.height * r; g.drawImage(im, cx + (cw - iw) / 2, cy + (ch - ih) / 2, iw, ih);
+      const sh = g.createLinearGradient(0, cy + ch - 64, 0, cy + ch); sh.addColorStop(0, "rgba(0,0,0,0)"); sh.addColorStop(1, "rgba(0,0,0,.72)"); g.fillStyle = sh; g.fillRect(cx, cy + ch - 64, cw, 64);
+      g.font = `600 ${cols === 4 ? 18 : 21}px ${SANS}`; g.fillStyle = "#fff"; g.textAlign = "left"; let nm = M.name(x.t.e); while (g.measureText(nm).width > cw - 22 && nm.length > 4) nm = nm.slice(0, -2) + "…"; g.fillText(nm, cx + 11, cy + ch - 13);
+      g.restore(); });
+    let y = top + (k ? Math.ceil(k / cols) * (ch + gap) + 30 : 10);
+    const left = B.lif.filter((t) => !pics.slice(0, k).some((x) => x.t === t)).map((t) => M.name(t.e));
+    if (left.length) { g.font = `400 24px ${SANS}`; const ls = wrap(g, `Et aussi : ${left.join(", ")}`, W - 144).slice(0, 2); ls.forEach((l) => { t(l, 72, y, `400 24px ${SANS}`, "#C9D8D1"); y += 34; }); y += 10; }
+    // the highlights, as many as fit
+    const order = [/^Meilleure/, /occasionnelle/, /^Jours/, /pays|^Pays/, /^Mois/, /^Première/, /^Photos/, /^Dernière/];
+    const facts = bilanFacts(B).sort((a2, b2) => order.findIndex((r) => r.test(a2[0])) - order.findIndex((r) => r.test(b2[0])));
+    for (const [k2, v] of facts) {
+      g.font = `400 28px ${SANS}`; const ls = wrap(g, v, W - 144); const need = 34 + ls.length * 36 + 18;
+      if (y + need > H - 100) break;
+      t(k2.toUpperCase(), 72, y + 22, `500 22px ${MONO}`, "#93A79E"); y += 34;
+      ls.forEach((l) => { t(l, 72, y + 26, `400 28px ${SANS}`, "#E3ECE7"); y += 36; }); y += 18;
+    }
+    foot(g, 2); out.push(c); }
+  return Promise.all(out.map((c) => new Promise((ok, ko) => { try { c.toBlob((b) => (b ? ok(b) : ko(new Error("image vide"))), "image/png"); } catch (e) { ko(new Error("une photo bloque l'image (Flickr ?)")); } })));
 }
 function screenAllSpecies() {
   const F = Object.assign({ f: "cochees", s: "nom" }, UI.spf || {});
