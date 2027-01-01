@@ -438,7 +438,7 @@ function bilanOf(y) {
   const countries = [...new Set(ylw.map((t) => (isFrance(t.p) ? "France" : t.p)).filter(Boolean))];
   // the totals at the end of the year: every species (photographed or not), Photo France, every species in France
   const upTo = (cle, fr) => (M.db.coches[cle] || []).filter((t) => (!t.d || t.d <= end) && (!fr || isFrance(t.p))).map((t) => t.e);
-  const tot = { all: new Set([...upTo(LIFERS), ...upTo(VU)]).size, pf: new Set(upTo(PHOTO_FR)).size, fr: new Set([...upTo(PHOTO_FR), ...upTo(VU, true)]).size };
+  const tot = { all: new Set([...upTo(LIFERS), ...upTo(VU)]).size, lp: new Set(upTo(LIFERS)).size, pf: new Set(upTo(PHOTO_FR)).size, fr: new Set([...upTo(PHOTO_FR), ...upTo(VU, true)]).size };
   const photosY = M.db.especes.filter((e) => M.bySp.has(e.id)).flatMap((e) => M.allPhotos(e.id).filter((p) => p.d && p.d.slice(0, 4) === yy));
   const master = photosY.filter((p) => p.q === (QUALITES[0] || {}).v).length;
   return { y, main, others, lif, pics, yl: ylf.length, ylw: ylw.length, prevF, prevW, rank, nYears: totals.length, months, monthsLif, bestDay, days, first: dated[0] || null, last: dated[dated.length - 1] || null, countries, tot, photos: photosY.length, master };
@@ -465,7 +465,7 @@ function screenBilan(y) {
     <div class="bl-main">${B.main.map((x) => `<a class="bl-c" href="#/liste/${esc(x.cle)}"><small>${esc(mainLbl[x.cle] || x.nom)}</small><b>+${x.n}</b><span>${x.total} au total</span></a>`).join("")}
       <a class="bl-c" href="#/annee/${year}"><small>Year list ${year} · France</small><b>${B.yl}</b><span>${B.rank ? `${B.rank === 1 ? "ta meilleure" : B.rank + "e sur " + B.nYears} · ` : ""}${vs(B.yl, B.prevF)}</span></a>
       <a class="bl-c" href="#/annee/${year}"><small>Year list ${year} · monde</small><b>${B.ylw}</b><span>${vs(B.ylw, B.prevW) || "France et étranger"}</span></a></div>
-    <p class="cap">Au 31 décembre ${year} : <b>${B.tot.all}</b> espèces en tout (lifers photo et sans photo) · <b>${B.tot.pf}</b> en photo France · <b>${B.tot.fr}</b> en France (photo et sans photo).</p>
+    <p class="cap">Au 31 décembre ${year} : <b>${B.tot.all}</b> espèces en tout (lifers photo et sans photo) · <b>${B.tot.lp}</b> lifers photo · <b>${B.tot.pf}</b> en photo France · <b>${B.tot.fr}</b> en France (photo et sans photo).</p>
     <p class="row"><button type="button" class="btn btn-primary" id="bl-share">Partager les images du bilan</button> <button type="button" class="btn" id="bl-dl">Télécharger</button></p>
     <div id="bl-prev" class="bl-prev"></div>
     <section><h3 class="minor">Faits marquants</h3><dl class="bl-f">${bilanFacts(B).map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl></section>
@@ -532,8 +532,8 @@ async function bilanImages(B) {
   { const [c, g] = canvas(), t = T(g);
     t("MON ANNÉE ORNITHO", 72, 112, `500 28px ${MONO}`, "#93A79E"); t(String(B.y), 72, 238, `800 150px ${D}`, "#E3ECE7");
     // top right: the totals at the end of the year
-    [["LIFERS · PHOTO + SANS PHOTO", B.tot.all], ["PHOTO FRANCE", B.tot.pf], ["FRANCE · PHOTO + SANS PHOTO", B.tot.fr]].forEach(([l, n], i) => {
-      const yy = 92 + i * 80; t(l, W - 72, yy, `500 19px ${MONO}`, "#93A79E", "right"); t(String(n), W - 72, yy + 46, `800 44px ${D}`, "#E3ECE7", "right"); });
+    [["LIFERS · PHOTO + SANS PHOTO", B.tot.all], ["LIFERS PHOTO", B.tot.lp], ["FRANCE · PHOTO + SANS PHOTO", B.tot.fr], ["PHOTO FRANCE", B.tot.pf]].forEach(([l, n], i) => {
+      const yy = 86 + i * 80; t(l, W - 72, yy, `500 19px ${MONO}`, "#93A79E", "right"); t(String(n), W - 72, yy + 46, `800 44px ${D}`, "#E3ECE7", "right"); });
     const big = [[LIFERS, "lifers photo", "#E98A55"], [PHOTO_FR, "nouvelles photo France", "#5CC2DD"], [VU, "nouvelles sans photo", "#E8C547"]]
       .map(([k, l, col]) => { const x = B.main.find((m) => m.cle === k); return x ? { ...x, l, col } : null; }).filter(Boolean);
     let y = 296;
