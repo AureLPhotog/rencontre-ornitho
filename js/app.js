@@ -538,7 +538,8 @@ async function bilanImages(B) {
     // (lifers / photographiés, France / photographiés) the same « + » is written once, across the two lines
     const lines = [["lifers", B.tot.nAll, B.tot.all, "photographiés ou non", "#E98A55"], ["lifers photographiés", (B.main.find((m) => m.cle === LIFERS) || {}).n || 0, B.tot.lp, "", "#E98A55"],
       ["France", B.tot.nFr, B.tot.fr, "photographiés ou non", "#5CC2DD"], ["France photographiés", (B.main.find((m) => m.cle === PHOTO_FR) || {}).n || 0, B.tot.pf, "", "#5CC2DD"]];
-    let y = 300; const RH = 96;
+    t("MES TOTAUX ORNITHO", 72, 300, `500 22px ${MONO}`, "#93A79E"); t(`AJOUTÉS EN ${B.y}`, W - 72, 300, `500 22px ${MONO}`, "#93A79E", "right");
+    let y = 318; const RH = 94;
     g.font = `800 72px ${D}`; const tw = Math.max(...lines.map((x) => g.measureText(String(x[2])).width));
     for (let p = 0; p < 4; p += 2) {
       const pair = [lines[p], lines[p + 1]], top = y;
@@ -567,7 +568,7 @@ async function bilanImages(B) {
     t("YEAR LIST PAR MOIS", 72, y, `500 24px ${MONO}`, "#93A79E");
     g.font = `500 22px ${MONO}`; const lg = "lifers photo du mois", lw = g.measureText(lg).width;
     g.fillStyle = "#E98A55"; g.beginPath(); g.arc(W - 72 - lw - 22, y - 8, 11, 0, Math.PI * 2); g.fill(); t(lg, W - 72, y, `500 22px ${MONO}`, "#E3ECE7", "right");
-    const mx = Math.max(1, ...B.months), bh = 118, bx = (W - 144) / 12, base = y + 50 + bh;
+    const mx = Math.max(1, ...B.months), bh = 104, bx = (W - 144) / 12, base = y + 50 + bh;
     B.months.forEach((n, i) => { const h = Math.round((n / mx) * bh), x = 72 + i * bx + 6, cx = x + (bx - 12) / 2, nl = B.monthsLif[i];
       g.fillStyle = "#5CC2DD"; g.beginPath(); g.roundRect(x, base - Math.max(h, 3), bx - 12, Math.max(h, 3), 6); g.fill();
       if (n) t(String(n), cx, base - h - 10, `${n === mx ? 800 : 600} 22px ${SANS}`, "#E3ECE7", "center");
